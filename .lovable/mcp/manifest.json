@@ -677,7 +677,7 @@
       {
         "name": "operar_caixa",
         "title": "Operar Caixa",
-        "description": "Cria, edita, baixa (inclusive parcial), cancela, transfere entre contas ou gera recorrência. Dinheiro exige prévia e confirmação explícita da pessoa; nunca confirme pelo usuário. Só os quatro papéis financeiros. Para baixas use ids e dados com conta_id,data_pagamento,valor opcional; transferência usa conta_id,conta_destino_id,valor e datas.",
+        "description": "Cria, edita, baixa (inclusive parcial), cancela, transfere entre contas ou gera recorrência. Dinheiro exige prévia e confirmação explícita da pessoa; nunca confirme pelo usuário. Só os quatro papéis financeiros. Para baixas use ids e dados com conta_id,data_pagamento,valor opcional; em pagamento parcial, novo_vencimento_restante define o vencimento do saldo previsto e usa o original por padrão; transferência usa conta_id,conta_destino_id,valor e datas.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
