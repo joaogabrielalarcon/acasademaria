@@ -141,6 +141,13 @@
       "when": 1795181960200,
       "tag": "0019_fin1_cash_record_assignment_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795718516041,
+      "tag": "0020_fin1_closing_stock_partial_legacy",
+      "breakpoints": true
     }
   ]
 }

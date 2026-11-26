@@ -4,10 +4,12 @@
 - [x] Criar contas/categorias e seed exato, mais A classificar entrada autorizado; teste autenticado confirmou.
 - [ ] Bucket privado criado; completar testes por papel e comprovante.
 - [ ] Migrações de movimentações, regras, parcela e auditoria aplicadas; completar verificação dos fluxos e compatibilidade.
-- Decisão confirmada: compra sem vencimento permanece no estoque; aguarda prazo antes de gerar movimentação financeira.
+- Decisão final: compra do estoque gera saída prevista na data da compra, sem conta e a revisar; não alterar tela nem função do estoque.
 - Decisão confirmada: parcela sem valor positivo ou vencimento permanece no plano, sem movimentação, até completar os dados.
-- Decisão confirmada: valor recebido é espelho automático; pagamento parcial mantém a diferença prevista em aberto.
-- Decisões confirmadas: adicionar A classificar de entrada; usar pago e preservar conclusão de projetos não recorrentes.
+- Decisão final: valor recebido é espelho automático; baixa parcial separa realizado e restante previsto com novo vencimento editável, mantendo descrição, vínculos e parcela.
+- Decisões confirmadas: A classificar de entrada; legado servico, recebimento_cliente e outros nas categorias genéricas a revisar; pago espelha a baixa e preserva conclusão de projetos não recorrentes.
+- [ ] Aplicar fechamento FIN-1, testar admin, administrativo e operador_campo, limpar descartáveis e descrever os avisos sem corrigi-los.
+- [ ] Publicação propositalmente bloqueada até João conferir os avisos de segurança.
 - Decisão confirmada: Resumo com critérios selecionáveis por competência, pagamento e vencimento.
 - [ ] Motor transacional escrito; criação simples corrigida e conferida, demais fluxos aguardam teste completo.
 - [ ] Caixa, filtros/paginação, exportação e importação escritos; testes completos ainda pendentes.

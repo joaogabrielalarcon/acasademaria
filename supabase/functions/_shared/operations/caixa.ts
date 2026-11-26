@@ -2,7 +2,7 @@ import { z } from "npm:zod@4.4.3";
 import { defineOperation, requireAuth, failure, jsonValue, type OperationContext } from "./contracts.ts";
 
 export const CASH_COLUMNS = "id,tipo,descricao,valor,status,data_movimentacao,data_vencimento,data_pagamento,conta_id,categoria_id,projeto_id,cliente_id,colaborador_id,fornecedor_id,area_id,parcela_id,forma_pagamento,documento,comprovante_path,transferencia_id,recorrencia_id,origem,id_externo,revisar,observacoes,conta:financeiro_contas(nome),categoria_dados:financeiro_categorias(nome,grupo),projeto:projetos(titulo),cliente:clientes(nome),colaborador:colaboradores(nome),fornecedor:fornecedores(nome),area:areas(nome)";
-export const CASH_FIELDS = ["tipo","categoria","descricao","valor","status","data_movimentacao","data_vencimento","data_pagamento","conta_id","categoria_id","projeto_id","cliente_id","colaborador_id","area_id","parcela_id","fornecedor_id","estoque_movimentacao_id","forma_pagamento","documento","comprovante_path","transferencia_id","recorrencia_id","origem","id_externo","revisar","observacoes","conta_destino_id","meses","escopo"];
+export const CASH_FIELDS = ["tipo","categoria","descricao","valor","status","data_movimentacao","data_vencimento","data_pagamento","conta_id","categoria_id","projeto_id","cliente_id","colaborador_id","area_id","parcela_id","fornecedor_id","estoque_movimentacao_id","forma_pagamento","documento","comprovante_path","transferencia_id","recorrencia_id","origem","id_externo","revisar","observacoes","conta_destino_id","meses","escopo","novo_vencimento_restante"];
 
 export async function runCash(context: OperationContext, action: string, input: Record<string, unknown>, ids: string[] = [], reason?: string, confirmed = false) {
   const denial = await requireAuth(context); if (denial) return denial;
@@ -15,7 +15,7 @@ export async function runCash(context: OperationContext, action: string, input: 
 
 export const writeOperation = defineOperation({
   name: "operar_caixa", title: "Operar Caixa",
-  description: "Cria, edita, baixa (inclusive parcial), cancela, transfere entre contas ou gera recorrência. Dinheiro exige prévia e confirmação explícita da pessoa; nunca confirme pelo usuário. Só os quatro papéis financeiros. Para baixas use ids e dados com conta_id,data_pagamento,valor opcional; transferência usa conta_id,conta_destino_id,valor e datas.",
+  description: "Cria, edita, baixa (inclusive parcial), cancela, transfere entre contas ou gera recorrência. Dinheiro exige prévia e confirmação explícita da pessoa; nunca confirme pelo usuário. Só os quatro papéis financeiros. Para baixas use ids e dados com conta_id,data_pagamento,valor opcional; em pagamento parcial, novo_vencimento_restante define o vencimento do saldo previsto e usa o original por padrão; transferência usa conta_id,conta_destino_id,valor e datas.",
   inputSchema: { acao: z.enum(["salvar","baixar","cancelar","transferencia","recorrencia"]), dados: z.record(z.string(),z.unknown()), ids: z.array(z.string().uuid()).optional(), motivo: z.string().optional(), confirmado: z.boolean().optional() },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   handler: ({ acao,dados,ids,motivo,confirmado },context) => runCash(context,acao,dados,ids,motivo,confirmado),

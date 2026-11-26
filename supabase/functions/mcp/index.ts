@@ -851,7 +851,7 @@ async function runCash(context, action, input, ids = [], reason, confirmed = fal
 var writeOperation = defineOperation({
   name: "operar_caixa",
   title: "Operar Caixa",
-  description: "Cria, edita, baixa (inclusive parcial), cancela, transfere entre contas ou gera recorr\xEAncia. Dinheiro exige pr\xE9via e confirma\xE7\xE3o expl\xEDcita da pessoa; nunca confirme pelo usu\xE1rio. S\xF3 os quatro pap\xE9is financeiros. Para baixas use ids e dados com conta_id,data_pagamento,valor opcional; transfer\xEAncia usa conta_id,conta_destino_id,valor e datas.",
+  description: "Cria, edita, baixa (inclusive parcial), cancela, transfere entre contas ou gera recorr\xEAncia. Dinheiro exige pr\xE9via e confirma\xE7\xE3o expl\xEDcita da pessoa; nunca confirme pelo usu\xE1rio. S\xF3 os quatro pap\xE9is financeiros. Para baixas use ids e dados com conta_id,data_pagamento,valor opcional; em pagamento parcial, novo_vencimento_restante define o vencimento do saldo previsto e usa o original por padr\xE3o; transfer\xEAncia usa conta_id,conta_destino_id,valor e datas.",
   inputSchema: { acao: z8.enum(["salvar", "baixar", "cancelar", "transferencia", "recorrencia"]), dados: z8.record(z8.string(), z8.unknown()), ids: z8.array(z8.string().uuid()).optional(), motivo: z8.string().optional(), confirmado: z8.boolean().optional() },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   handler: ({ acao, dados, ids, motivo, confirmado }, context) => runCash(context, acao, dados, ids, motivo, confirmado)
