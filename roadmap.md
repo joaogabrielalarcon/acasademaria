@@ -2,21 +2,21 @@
 
 - [x] Conferir estado atual e apresentar plano aprovado.
 - [x] Criar contas/categorias e seed exato, mais A classificar entrada autorizado; teste autenticado confirmou.
-- [ ] Bucket privado criado; completar testes por papel e comprovante.
-- [ ] Migrações de movimentações, regras, parcela e auditoria aplicadas; completar verificação dos fluxos e compatibilidade.
+- [x] Comprovantes testados com admin e administrativo; operador_campo foi recusado; links assinados e limpeza confirmados.
+- [x] Regras de estoque, legado, baixa parcial, parcela, saldo inicial e conclusão de projeto verificadas em dados descartáveis.
 - Decisão final: compra do estoque gera saída prevista na data da compra, sem conta e a revisar; não alterar tela nem função do estoque.
 - Decisão confirmada: parcela sem valor positivo ou vencimento permanece no plano, sem movimentação, até completar os dados.
 - Decisão final: valor recebido é espelho automático; baixa parcial separa realizado e restante previsto com novo vencimento editável, mantendo descrição, vínculos e parcela.
 - Decisões confirmadas: A classificar de entrada; legado servico, recebimento_cliente e outros nas categorias genéricas a revisar; pago espelha a baixa e preserva conclusão de projetos não recorrentes.
-- [ ] Aplicar fechamento FIN-1, testar admin, administrativo e operador_campo, limpar descartáveis e descrever os avisos sem corrigi-los.
+- [x] Fechamento aplicado; admin, administrativo e operador_campo testados; 65 verificações, fluxo UI, transferência, recorrência e importação idempotente; dados descartáveis apagados e auditoria preservada.
 - [ ] Publicação propositalmente bloqueada até João conferir os avisos de segurança.
 - Decisão confirmada: Resumo com critérios selecionáveis por competência, pagamento e vencimento.
-- [ ] Motor transacional escrito; criação simples corrigida e conferida, demais fluxos aguardam teste completo.
-- [ ] Caixa, filtros/paginação, exportação e importação escritos; testes completos ainda pendentes.
-- [ ] Integrar ferramentas/Mafe e restringir consolidados.
-- [ ] Testes por papel, limpeza confirmada, publicação e versão servida.
+- [x] Motor transacional verificado: criação, baixa total/parcial, transferência com cancelamento do par, recorrência de três meses e importação de cinco linhas duas vezes sem duplicar.
+- [x] Caixa e importação verificados; fluxo UI de criação e baixa parcial lido em A pagar e Extrato, sem erros no navegador.
+- [ ] Conexão real da Mafe não foi refeita nesta rodada; restrições de consolidados foram testadas no banco por papel.
+- [x] Testes por papel e limpeza confirmada; publicação e versão servida não executadas por decisão do João.
 - [x] Limpeza autorizada concluída: movimento de teste 794f1c8b-efee-4861-a6aa-e66a51546c1f excluído após conferência de dependências; consulta confirmou zero movimentos e um registro de auditoria preservado.
-- Antes de publicação: completar fluxo UI de baixa/importação e conexão Mafe, testar administrativo/campo, revisar operações de transferência prevista e permissões reais.
+- Antes de publicação: João confere os dois avisos críticos de dependências; conexão real da Mafe segue sem evidência nesta rodada.
 
 # Rodada de ferramentas compartilhadas
 

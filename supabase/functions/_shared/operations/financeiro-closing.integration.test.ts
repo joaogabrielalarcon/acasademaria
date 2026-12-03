@@ -109,6 +109,28 @@ describe.skipIf(!enabled)("FIN-1 closing integration", () => {
       assertNoError(completedProjectError);
       expect(completedProject.status).toBe("concluido");
 
+      const { data: secondAccount, error: secondAccountError } = await admin.from("financeiro_contas").select("id,nome").eq("nome", "PJ Safra").single();
+      assertNoError(secondAccountError);
+      const { error: transferError } = await admin.rpc("financeiro_operar", { p_acao: "transferencia", p_dados: { descricao: `${tag} transferência`, valor: 25, status: "realizado", data_movimentacao: "2026-12-04", data_pagamento: "2026-12-04", conta_id: account.id, conta_destino_id: secondAccount.id }, p_ids: [], p_motivo: null, p_confirmado: true });
+      assertNoError(transferError);
+      const { data: transferRows, error: transferReadError } = await admin.from("financeiro_movimentacoes").select("id,tipo,valor,status,transferencia_id,categoria_dados:financeiro_categorias(nome)").eq("descricao", `${tag} transferência`);
+      assertNoError(transferReadError);
+      expect(transferRows).toHaveLength(2);
+      expect(transferRows[0].transferencia_id).toBe(transferRows[1].transferencia_id);
+      expect(transferRows.map((row) => row.tipo).sort()).toEqual(["entrada", "saida"]);
+      const { error: pairCancelError } = await admin.rpc("financeiro_operar", { p_acao: "cancelar", p_dados: {}, p_ids: [transferRows[0].id], p_motivo: "Teste FIN-1", p_confirmado: true });
+      assertNoError(pairCancelError);
+      const { data: cancelledPair, error: cancelledPairError } = await admin.from("financeiro_movimentacoes").select("status").eq("descricao", `${tag} transferência`);
+      assertNoError(cancelledPairError);
+      expect(cancelledPair.map((row) => row.status)).toEqual(["cancelado", "cancelado"]);
+
+      const { error: recurrenceError } = await admin.rpc("financeiro_operar", { p_acao: "recorrencia", p_dados: { tipo: "saida", categoria: "outros", descricao: `${tag} recorrência`, valor: 12, status: "previsto", data_movimentacao: "2026-01-31", data_vencimento: "2026-01-31", meses: 3 }, p_ids: [], p_motivo: null, p_confirmado: true });
+      assertNoError(recurrenceError);
+      const { data: recurrenceRows, error: recurrenceReadError } = await admin.from("financeiro_movimentacoes").select("data_vencimento,recorrencia_id").eq("descricao", `${tag} recorrência`).order("data_vencimento");
+      assertNoError(recurrenceReadError);
+      expect(recurrenceRows.map((row) => row.data_vencimento)).toEqual(["2026-01-31", "2026-02-28", "2026-03-31"]);
+      expect(new Set(recurrenceRows.map((row) => row.recorrencia_id)).size).toBe(1);
+
       const { data: supply, error: supplyError } = await admin.from("insumos").insert({ nome: `${tag} insumo`, categoria: "Insumos", unidade: "un", preco_unitario: 25 }).select("id").single();
       assertNoError(supplyError);
       insumoId = supply.id;
@@ -141,6 +163,18 @@ describe.skipIf(!enabled)("FIN-1 closing integration", () => {
         expect(legacy.revisar).toBe(true);
       }
 
+      const { data: importCategory, error: importCategoryError } = await admin.from("financeiro_categorias").select("id").eq("tipo", "saida").eq("nome", "Outras despesas").single();
+      assertNoError(importCategoryError);
+      const importLines = Array.from({ length: 5 }, (_, index) => ({ tipo: "saida", categoria: "outros", categoria_id: importCategory.id, descricao: `${tag} importação ${index + 1}`, valor: index + 1, status: "previsto", data_movimentacao: "2026-12-01", data_vencimento: "2026-12-15", id_externo: `${tag} import ${index + 1}` }));
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const { data: imported, error: importError } = await admin.rpc("financeiro_importar", { p_linhas: importLines, p_confirmado: true });
+        assertNoError(importError);
+        expect(imported).toHaveLength(5);
+      }
+      const { count: importCount, error: importCountError } = await admin.from("financeiro_movimentacoes").select("id", { count: "exact", head: true }).ilike("descricao", `${tag} importação%`);
+      assertNoError(importCountError);
+      expect(importCount).toBe(5);
+
       const { data: defaultData, error: defaultError } = await admin.rpc("financeiro_operar", { p_acao: "salvar", p_dados: { tipo: "saida", categoria: "outros", descricao: `${tag} vencimento padrão`, valor: 30, status: "previsto", data_movimentacao: "2026-12-01", data_vencimento: "2026-12-18" }, p_ids: [], p_motivo: null, p_confirmado: true });
       assertNoError(defaultError);
       const defaultId = (defaultData as Array<{ id: string }>)[0].id;
@@ -166,6 +200,8 @@ describe.skipIf(!enabled)("FIN-1 closing integration", () => {
       const { data: staffRows, error: staffRowsError } = await staff.from("financeiro_movimentacoes").select("id").eq("parcela_id", parcelaId);
       assertNoError(staffRowsError);
       expect(staffRows).toHaveLength(2);
+      const { error: staffImportError } = await staff.rpc("financeiro_importar", { p_linhas: [], p_confirmado: true });
+      expect(staffImportError).not.toBeNull();
       const { error: staffBalanceError } = await staff.rpc("financeiro_saldos", { p_data: "2026-12-31" });
       expect(staffBalanceError).not.toBeNull();
       const { error: staffSummaryError } = await staff.rpc("financeiro_resumo", { p_mes: "2026-12-01", p_criterio: "competencia", p_status: "realizado", p_conta: null, p_categoria: null, p_area: null, p_projeto: null });
@@ -207,12 +243,33 @@ describe.skipIf(!enabled)("FIN-1 closing integration", () => {
         auditoria: "preservada",
       };
       console.log("Dependências descartáveis antes da limpeza:", JSON.stringify(dependencies));
-      if (receiptPaths.length) await admin.storage.from("financeiro-comprovantes").remove(receiptPaths);
-      if (disposableMovements?.length) await admin.from("financeiro_movimentacoes").delete().in("id", disposableMovements.map((row) => row.id));
-      if (stockId) await admin.from("estoque_movimentacoes").delete().eq("id", stockId);
-      if (insumoId) await admin.from("insumos").delete().eq("id", insumoId);
-      if (clientId) await admin.from("clientes").delete().eq("id", clientId);
-      console.log("Limpeza descartável executada; contas de teste são removidas pelo ambiente ao fim da rodada.");
+      if (receiptPaths.length) {
+        const { error } = await admin.storage.from("financeiro-comprovantes").remove(receiptPaths);
+        assertNoError(error);
+      }
+      if (disposableMovements?.length) {
+        const { error } = await admin.from("financeiro_movimentacoes").delete().in("id", disposableMovements.map((row) => row.id));
+        assertNoError(error);
+      }
+      if (stockId) {
+        const { error } = await admin.from("estoque_movimentacoes").delete().eq("id", stockId);
+        assertNoError(error);
+      }
+      if (insumoId) {
+        const { error } = await admin.from("insumos").delete().eq("id", insumoId);
+        assertNoError(error);
+      }
+      if (clientId) {
+        const { error } = await admin.from("clientes").delete().eq("id", clientId);
+        assertNoError(error);
+        const { count, error: countError } = await admin.from("clientes").select("id", { count: "exact", head: true }).eq("id", clientId);
+        assertNoError(countError);
+        expect(count).toBe(0);
+      }
+      const { count: remainingMovements, error: remainingError } = await admin.from("financeiro_movimentacoes").select("id", { count: "exact", head: true }).or(movementFilters.join(","));
+      assertNoError(remainingError);
+      expect(remainingMovements).toBe(0);
+      console.log("Limpeza descartável conferida; contas de teste são removidas pelo ambiente ao fim da rodada.");
     }
   }, 120_000);
 });

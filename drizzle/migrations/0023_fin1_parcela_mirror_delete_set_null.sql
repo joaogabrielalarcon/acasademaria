@@ -1,0 +1,1 @@
+ALTER TABLE public.financeiro_parcelas DROP CONSTRAINT financeiro_parcelas_movimentacao_id_fkey; ALTER TABLE public.financeiro_parcelas ADD CONSTRAINT financeiro_parcelas_movimentacao_id_fkey FOREIGN KEY (movimentacao_id) REFERENCES public.financeiro_movimentacoes(id) ON DELETE SET NULL;
