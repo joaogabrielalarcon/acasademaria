@@ -1,3 +1,4 @@
+import { withPrecos } from "@/services/catalogo-sensivel";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -31,7 +32,7 @@ export function useInsumos() {
       while (true) {
         const { data, error } = await supabase
           .from("insumos")
-          .select("id, nome, categoria, unidade, preco_unitario, fornecedor_id, descricao_produto, volume_apresentacao, observacoes, ultima_compra, ativo, tipo_produto, is_base, base_ordem")
+          .select("id, nome, categoria, unidade, fornecedor_id, descricao_produto, volume_apresentacao, observacoes, ultima_compra, ativo, tipo_produto, is_base, base_ordem")
           .eq("ativo", true)
           .order("nome", { ascending: true })
           .range(from, from + pageSize - 1);
@@ -39,12 +40,12 @@ export function useInsumos() {
         if (error) {
           throw error;
         }
-        const batch = (data ?? []) as Insumo[];
+        const batch = (data ?? []) as unknown as Insumo[];
         all.push(...batch);
         if (batch.length < pageSize) break;
         from += pageSize;
       }
-      return all;
+      return (await withPrecos("insumo", all)) as Insumo[];
     },
     staleTime: 0,
     refetchOnMount: "always",

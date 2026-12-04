@@ -1,3 +1,4 @@
+import { withPrecos } from "@/services/catalogo-sensivel";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -32,7 +33,7 @@ export function usePlantas() {
       while (true) {
         const { data, error } = await supabase
           .from("plantas")
-          .select("id, nome_popular, nome_cientifico, categoria_id, fornecedor_id, altura_m, altura_min_m, altura_max_m, dap_cm, unidade, embalagem, alerta_validacao, nota_qualidade, preco_unitario, midia, ativo")
+          .select("id, nome_popular, nome_cientifico, categoria_id, fornecedor_id, altura_m, altura_min_m, altura_max_m, dap_cm, unidade, embalagem, alerta_validacao, nota_qualidade, midia, ativo")
           .eq("ativo", true)
           .order("nome_popular", { ascending: true })
           .range(from, from + pageSize - 1);
@@ -45,7 +46,7 @@ export function usePlantas() {
         if (batch.length < pageSize) break;
         from += pageSize;
       }
-      return all;
+      return (await withPrecos("planta", all)) as Planta[];
     },
     staleTime: 0,
     refetchOnMount: "always",

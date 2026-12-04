@@ -1,3 +1,4 @@
+import { withPrecos } from "@/services/catalogo-sensivel";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -61,10 +62,10 @@ export function usePlantasPorIds(ids: string[]) {
     queryFn: async (): Promise<PlantaBusca[]> => {
       const { data, error } = await supabase
         .from("plantas")
-        .select("id, nome_popular, nome_cientifico, unidade, porte, altura_m, dap_cm, categoria_id, preco_unitario")
+        .select("id, nome_popular, nome_cientifico, unidade, porte, altura_m, dap_cm, categoria_id")
         .in("id", unicos);
       if (error) throw error;
-      return (data ?? []) as unknown as PlantaBusca[];
+      return (await withPrecos("planta", (data ?? []) as unknown as Omit<PlantaBusca, "preco_unitario">[])) as PlantaBusca[];
     },
   });
 }

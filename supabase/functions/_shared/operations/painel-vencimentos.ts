@@ -21,7 +21,7 @@ async function names(context: OperationContext, table: string, ids: string[]) {
 }
 export const operation = defineOperation({
   name: "painel_vencimentos", title: "Painel de vencimentos",
-  description: "Eventos não concluídos nos próximos dias (padrão 30), com pessoa, cliente e responsável. Somente admin, administrativo, gestor e diretor recebem também parcelas não pagas próximas e atrasadas. Respeita RLS; não amplia acesso ao calendário.",
+  description: "Eventos não concluídos nos próximos dias (padrão 30), com pessoa, cliente e responsável. Somente admin, administrativo e diretor recebem também parcelas não pagas próximas e atrasadas. Respeita RLS; não amplia acesso ao calendário.",
   inputSchema: { tipo: z.string().optional(), responsavel_id: z.string().uuid().optional(), dias: z.number().int().min(1).max(366).optional(), offset: z.number().int().min(0).optional(), limite: z.number().int().min(1).max(100).optional() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ tipo, responsavel_id, dias, offset, limite }, context) => {

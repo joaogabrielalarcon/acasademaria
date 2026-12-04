@@ -1,3 +1,4 @@
+import { fetchContatosFornecedores, withContatos, withPrecos } from "@/services/catalogo-sensivel";
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { useNavigate, useParams } from "react-router-dom";
@@ -431,14 +432,11 @@ export default function NovoOrcamento() {
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("insumos")
-        .select("id, nome, unidade, categoria, fornecedor_id, preco_unitario")
+        .select("id, nome, unidade, categoria, fornecedor_id")
         .eq("ativo", true)
         .order("nome");
-      if (error) {
-        console.warn("[insumos] erro:", error);
-        return [];
-      }
-      return data || [];
+      if (error) return [];
+      return withPrecos("insumo", (data || []) as { id: string }[]);
     },
   });
 
@@ -2319,11 +2317,11 @@ export default function NovoOrcamento() {
       const query = table === "plantas"
         ? (supabase as any)
             .from("plantas")
-            .select("id, nome_popular, nome_cientifico, fornecedor_id, preco_unitario, porte, altura_m, altura_min_m, altura_max_m, unidade, ativo, ultima_compra")
+            .select("id, nome_popular, nome_cientifico, fornecedor_id, porte, altura_m, altura_min_m, altura_max_m, unidade, ativo, ultima_compra")
             .eq("ativo", true)
         : (supabase as any)
             .from("insumos")
-            .select("id, nome, fornecedor_id, preco_unitario, unidade, categoria, ativo, ultima_compra")
+            .select("id, nome, fornecedor_id, unidade, categoria, ativo, ultima_compra")
             .eq("ativo", true);
 
       const { data, error } = await query.range(from, from + pageSize - 1);
@@ -2333,7 +2331,7 @@ export default function NovoOrcamento() {
       if (batch.length < pageSize) break;
       from += pageSize;
     }
-    return all;
+    return withPrecos(table === "plantas" ? "planta" : "insumo", all);
   };
 
   const { data: historicoPorItem = {}, refetch: refetchHistorico } = useQuery({
@@ -2431,7 +2429,7 @@ export default function NovoOrcamento() {
             const { data, error: hErr } = await (supabase as any)
               .from("historico_precos")
               .select(
-                "id, item_id, item_tipo, preco, porte, unidade, data_orcamento, fornecedor_id, registrado_por, observacoes, criado_em, fornecedores(id, nome, mercado, cidade, telefone, whatsapp), colaboradores:registrado_por(nome)",
+                "id, item_id, item_tipo, preco, porte, unidade, data_orcamento, fornecedor_id, registrado_por, observacoes, criado_em, fornecedores(id, nome, mercado, cidade), colaboradores:registrado_por(nome)",
               )
               .in("item_id", ids)
               .order("data_orcamento", { ascending: false });
@@ -2440,6 +2438,11 @@ export default function NovoOrcamento() {
           }),
         );
         hist = histChunks.flat();
+        const histContatos = await fetchContatosFornecedores(hist.map((h: any) => h.fornecedor_id).filter(Boolean));
+        hist = hist.map((h: any) => {
+          const c = h.fornecedor_id ? histContatos.get(h.fornecedor_id) : undefined;
+          return h.fornecedores ? { ...h, fornecedores: { ...h.fornecedores, telefone: c?.telefone ?? null, whatsapp: c?.whatsapp ?? null } } : h;
+        });
       }
 
       // 3) Buscar avaliações dos fornecedores para os mesmos itens, em lotes para não estourar a URL da API
@@ -2462,10 +2465,10 @@ export default function NovoOrcamento() {
             chunk(fornecedorIds).map(async (ids) => {
               const { data, error: fErr } = await (supabase as any)
                 .from("fornecedores")
-                .select("id, nome, mercado, cidade, telefone, whatsapp")
+                .select("id, nome, mercado, cidade")
                 .in("id", ids);
               if (fErr) throw fErr;
-              return data || [];
+              return withContatos((data || []) as { id: string }[]);
             }),
           )
         : [];

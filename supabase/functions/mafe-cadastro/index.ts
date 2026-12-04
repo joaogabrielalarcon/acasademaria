@@ -69,7 +69,7 @@ const ENTIDADES: Record<string, EntidadeCfg> = {
       const tokens = normaliza(nome).split(/\s+/).filter((t) => t.length >= 3).slice(0, 3);
       let q = supabase
         .from("fornecedores")
-        .select("id,nome,cidade,estado,telefone,mercado")
+        .select("id,nome,cidade,estado,mercado")
         .limit(20);
       if (tokens.length > 0) {
         const orExpr = tokens.map((t) => `nome.ilike.%${t}%`).join(",");

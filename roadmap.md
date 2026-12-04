@@ -44,3 +44,12 @@
 - [x] Regenerar conector com bloqueio de primeiro acesso e de conta inativa.
 - [ ] Confirmar publicação.
 - [ ] Testar conexão real no Claude: depende do fluxo de autorização do cliente externo.
+# SEG-1: matriz de acesso (grupo 1 do diagnóstico)
+
+- [x] Caixa só admin, administrativo e diretor (banco, tela, conector); totais seguem admin/diretor.
+- [x] Preço de insumos e plantas só para admin, diretor, administrativo e arquitetura.
+- [x] Contatos de fornecedores e atendentes só para admin, diretor, administrativo, arquitetura e gestao_campo.
+- [x] Arquivos de projeto pela regra de acesso do projeto; apagar só admin.
+- [x] Funções internas do Caixa sem chamada direta.
+- [x] Testes por papel com contas descartáveis; dados de teste apagados.
+- [ ] Publicar (aguarda João). O conector no ar só recebe a nova versão ao publicar.

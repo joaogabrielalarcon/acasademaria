@@ -859,7 +859,7 @@ var writeOperation = defineOperation({
 var panelOperation = defineOperation({
   name: "painel_caixa",
   title: "Painel do Caixa",
-  description: "Lista previstos a pagar e receber vencidos, hoje, pr\xF3ximos N dias e a revisar. Nunca retorna saldos ou somas para administrativo/gestor; totais s\xE3o exclusivos de admin/diretor. Pagina\xE7\xE3o por se\xE7\xE3o.",
+  description: "Lista previstos a pagar e receber vencidos, hoje, pr\xF3ximos N dias e a revisar. Nunca retorna saldos ou somas para administrativo; totais s\xE3o exclusivos de admin/diretor. Pagina\xE7\xE3o por se\xE7\xE3o.",
   inputSchema: { dias: z8.number().int().min(1).max(366).optional(), limite: z8.number().int().min(1).max(100).optional(), offset: z8.number().int().min(0).optional() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ dias, limite, offset }, context) => {
@@ -894,6 +894,11 @@ var panelOperation = defineOperation({
 });
 
 // supabase/functions/_shared/operations/read-table.ts
+var PROTEGIDAS = {
+  insumos: { livres: "id,nome,categoria,unidade,ativo,created_at,fornecedor_id,ultima_compra,observacoes,updated_at,descricao_produto,volume_apresentacao,tipo_produto,fundido_em,is_base,base_ordem", cortadas: ["preco_unitario"] },
+  plantas: { livres: "id,nome_popular,nome_cientifico,categoria_id,fornecedor_id,dap_cm,unidade,nota_qualidade,ultima_compra,midia,observacoes,ativo,created_at,updated_at,altura_m,altura_min_m,altura_max_m,embalagem,alerta_validacao,porte,fundido_em", cortadas: ["preco_unitario"] },
+  fornecedores: { livres: "id,nome,cidade,estado,observacoes,status,created_at,updated_at,mercado,categoria_fornecedor,nome_alternativo,fundido_em", cortadas: ["cnpj", "telefone", "whatsapp", "email", "endereco"] }
+};
 var operation5 = defineOperation({
   name: "read_table",
   title: "Ler tabela",
@@ -940,6 +945,19 @@ var operation5 = defineOperation({
     const ehEstoque = tabela === "estoque_movimentacoes";
     const financialDefault = tabela === "financeiro_movimentacoes" ? CASH_COLUMNS : tabela === "financeiro_contas" ? "id,nome,banco,agencia,numero,titular,empresa,ativo,ordem" : tabela === "financeiro_categorias" ? "id,nome,tipo,grupo,entra_no_resultado,ativo,ordem" : tabela === "financeiro_parcelas" ? "id,projeto_id,cliente_id,numero_parcela,valor,data_vencimento,status,data_pagamento,valor_recebido,movimentacao_id" : "*";
     let colunasPedidas = colunas ?? (ehEstoque ? COLUNAS_ESTOQUE_LIVRES : financialDefault);
+    const protegida = PROTEGIDAS[tabela];
+    if (protegida) {
+      if (ordenar_por && protegida.cortadas.includes(ordenar_por.replace(/^-/, ""))) {
+        return { content: [{ type: "text", text: MSG_FORA_DO_ACESSO }], isError: true };
+      }
+      if (Object.keys(filtros ?? {}).some((c) => protegida.cortadas.includes(c))) {
+        return { content: [{ type: "text", text: MSG_FORA_DO_ACESSO }], isError: true };
+      }
+      const lista = colunas ? colunas.split(",").map((c) => c.trim()).filter(Boolean) : ["*"];
+      const livres = lista.includes("*") ? protegida.livres.split(",") : lista.filter((c) => !protegida.cortadas.includes(c));
+      if (!livres.includes("id")) livres.unshift("id");
+      colunasPedidas = livres.join(",");
+    }
     if (ehEstoque && colunas) {
       const lista = colunas.split(",").map((c) => c.trim()).filter(Boolean);
       const livres = lista.filter((c) => !COLUNAS_ESTOQUE_VALOR.includes(c));
@@ -979,6 +997,12 @@ var operation5 = defineOperation({
         const x = mapa.get(r.id);
         return { ...r, preco_unitario: x?.preco_unitario ?? null, valor_total: x?.valor_total ?? null };
       });
+    }
+    if (protegida && base.length) {
+      const ids = base.map((r) => r.id);
+      const { data: extra } = tabela === "fornecedores" ? await supabase.rpc("fornecedor_contatos", { p_ids: ids }) : await supabase.rpc("catalogo_precos", { p_tipo: tabela === "insumos" ? "insumo" : "planta", p_ids: ids });
+      const mapa = new Map((extra ?? []).map((x) => [x.id, x]));
+      if (mapa.size) base = base.map((r) => ({ ...r, ...mapa.get(r.id) ?? {} }));
     }
     const linhas = restrito ? cortarLinhas(tabela, base) : base;
     return {
@@ -2083,7 +2107,7 @@ async function names(context, table, ids) {
 var operation9 = defineOperation({
   name: "painel_vencimentos",
   title: "Painel de vencimentos",
-  description: "Eventos n\xE3o conclu\xEDdos nos pr\xF3ximos dias (padr\xE3o 30), com pessoa, cliente e respons\xE1vel. Somente admin, administrativo, gestor e diretor recebem tamb\xE9m parcelas n\xE3o pagas pr\xF3ximas e atrasadas. Respeita RLS; n\xE3o amplia acesso ao calend\xE1rio.",
+  description: "Eventos n\xE3o conclu\xEDdos nos pr\xF3ximos dias (padr\xE3o 30), com pessoa, cliente e respons\xE1vel. Somente admin, administrativo e diretor recebem tamb\xE9m parcelas n\xE3o pagas pr\xF3ximas e atrasadas. Respeita RLS; n\xE3o amplia acesso ao calend\xE1rio.",
   inputSchema: { tipo: z15.string().optional(), responsavel_id: z15.string().uuid().optional(), dias: z15.number().int().min(1).max(366).optional(), offset: z15.number().int().min(0).optional(), limite: z15.number().int().min(1).max(100).optional() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ tipo, responsavel_id, dias, offset, limite }, context) => {
@@ -2144,7 +2168,7 @@ import { defineTool as defineTool15 } from "npm:@lovable.dev/mcp-js@0.24.0";
 var operar_caixa_default = defineTool15({ ...writeOperation, handler: async (input, ctx) => operationResult(await writeOperation.execute(input, operationContext(ctx))) });
 
 // supabase/functions/_shared/operations/registry.ts
-var CONVERSATION_RULES = `A pessoa relata e voc\xEA classifica. Mostre exatamente o que pretende gravar e aguarde confirma\xE7\xE3o humana antes de gravar. Nunca pe\xE7a escolha de campo, tipo ou status. Fa\xE7a no m\xE1ximo duas perguntas por registro. N\xE3o invente v\xEDnculos, nomes, datas ou valores. Resolva refer\xEAncias consultando os registros vis\xEDveis; se houver ambiguidade, pergunte. Valores e financeiro s\xE3o exclusivos de admin, administrativo, gestor e diretor, sem exce\xE7\xE3o para papel novo. Dinheiro e NF sempre precisam de confirma\xE7\xE3o humana expl\xEDcita. Use as listas fechadas e campos reais das ferramentas, sem tradu\xE7\xE3o silenciosa. Use modo acrescentar para completar relatos. N\xE3o gere senha, token ou convite. N\xE3o apague dados. Portugu\xEAs do Brasil, sem travess\xE3o. Opera\xE7\xF5es n\xE3o cobertas devem ser informadas, nunca executadas por outro caminho.`;
+var CONVERSATION_RULES = `A pessoa relata e voc\xEA classifica. Mostre exatamente o que pretende gravar e aguarde confirma\xE7\xE3o humana antes de gravar. Nunca pe\xE7a escolha de campo, tipo ou status. Fa\xE7a no m\xE1ximo duas perguntas por registro. N\xE3o invente v\xEDnculos, nomes, datas ou valores. Resolva refer\xEAncias consultando os registros vis\xEDveis; se houver ambiguidade, pergunte. Valores s\xE3o exclusivos de admin, administrativo, gestor e diretor; o Caixa \xE9 exclusivo de admin, administrativo e diretor; sem exce\xE7\xE3o para papel novo. Dinheiro e NF sempre precisam de confirma\xE7\xE3o humana expl\xEDcita. Use as listas fechadas e campos reais das ferramentas, sem tradu\xE7\xE3o silenciosa. Use modo acrescentar para completar relatos. N\xE3o gere senha, token ou convite. N\xE3o apague dados. Portugu\xEAs do Brasil, sem travess\xE3o. Opera\xE7\xF5es n\xE3o cobertas devem ser informadas, nunca executadas por outro caminho.`;
 
 // src/lib/mcp/index.ts
 var projectRef = "lelteebbziredzfamkzb";

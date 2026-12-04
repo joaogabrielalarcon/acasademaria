@@ -1,3 +1,4 @@
+import { withPrecos } from "@/services/catalogo-sensivel";
 // NOTE: Em versão futura, a Mafe terá capacidade de cadastrar plantas
 // via texto ou voz — o usuário descreve o item e a IA preenche os campos
 // automaticamente, confirmando com o usuário antes de salvar.
@@ -75,11 +76,12 @@ export default function NovaPlanta() {
       if (!id) return null;
       const { data, error } = await supabase
         .from("plantas")
-        .select("*")
+        .select("id, nome_popular, nome_cientifico, categoria_id, fornecedor_id, dap_cm, unidade, nota_qualidade, ultima_compra, midia, observacoes, ativo, created_at, updated_at, created_by, updated_by, altura_m, altura_min_m, altura_max_m, embalagem, alerta_validacao, porte, fundido_em")
         .eq("id", id)
         .single();
       if (error) throw error;
-      return data;
+      const [comPreco] = await withPrecos("planta", [data]);
+      return comPreco;
     },
     enabled: isEditing,
   });

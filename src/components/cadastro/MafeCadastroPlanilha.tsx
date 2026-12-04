@@ -259,7 +259,7 @@ export function MafeCadastroPlanilha({ open, onOpenChange, entidade }: Props) {
       if (entidade === "fornecedores") {
         const { data } = await supabase
           .from("fornecedores")
-          .select("id,nome,cidade,estado,telefone,mercado")
+          .select("id,nome,cidade,estado,mercado")
           .limit(5000);
         fornIdx = (data ?? []) as any[];
       } else if (entidade === "plantas") {

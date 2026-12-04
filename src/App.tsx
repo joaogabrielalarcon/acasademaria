@@ -153,7 +153,7 @@ const App = () => (
             <Route path="/conciliacao" element={<ProtectedRoute><Conciliacao /></ProtectedRoute>} />
             <Route path="/financeiro/a-receber" element={<Navigate to="/financeiro/caixa" replace />} />
             <Route path="/financeiro/movimentacoes" element={<Navigate to="/financeiro/caixa" replace />} />
-            <Route path="/financeiro/caixa" element={<ProtectedRoute allowedRoles={["admin","administrativo","gestor","diretor"]}><Caixa /></ProtectedRoute>} />
+            <Route path="/financeiro/caixa" element={<ProtectedRoute allowedRoles={["admin","administrativo","diretor"]}><Caixa /></ProtectedRoute>} />
             <Route path="/diario" element={<Navigate to="/" replace />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />

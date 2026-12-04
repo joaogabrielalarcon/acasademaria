@@ -1,3 +1,4 @@
+import { withContatos } from "@/services/catalogo-sensivel";
 import { useState, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -52,10 +53,10 @@ export function ResumoFornecedoresDialog({ open, onOpenChange, itens }: Props) {
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("fornecedores")
-        .select("id, nome, telefone, whatsapp")
+        .select("id, nome")
         .in("id", fornecedorIds);
       if (error) throw error;
-      return data || [];
+      return withContatos((data || []) as { id: string; nome: string }[]);
     },
   });
 

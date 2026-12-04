@@ -1,3 +1,4 @@
+import { withContatos } from "@/services/catalogo-sensivel";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -29,7 +30,7 @@ export function useFornecedores() {
       while (true) {
         const { data, error } = await supabase
           .from("fornecedores")
-          .select("id, nome, cnpj, telefone, email, whatsapp, endereco, cidade, estado, observacoes, status, mercado, categoria_fornecedor, nome_alternativo")
+          .select("id, nome, cidade, estado, observacoes, status, mercado, categoria_fornecedor, nome_alternativo")
           .eq("status", "ativo")
           .order("nome", { ascending: true })
           .range(from, from + pageSize - 1);
@@ -37,12 +38,12 @@ export function useFornecedores() {
         if (error) {
           throw error;
         }
-        const batch = (data ?? []) as Fornecedor[];
+        const batch = (data ?? []) as unknown as Fornecedor[];
         all.push(...batch);
         if (batch.length < pageSize) break;
         from += pageSize;
       }
-      return all;
+      return withContatos(all);
     },
     staleTime: 0,
     refetchOnMount: "always",
@@ -60,17 +61,17 @@ export function useFornecedoresTodos() {
       while (true) {
         const { data, error } = await supabase
           .from("fornecedores")
-          .select("id, nome, cnpj, telefone, email, whatsapp, endereco, cidade, estado, observacoes, status, mercado, categoria_fornecedor, nome_alternativo")
+          .select("id, nome, cidade, estado, observacoes, status, mercado, categoria_fornecedor, nome_alternativo")
           .order("nome", { ascending: true })
           .range(from, from + pageSize - 1);
 
         if (error) throw error;
-        const batch = (data ?? []) as Fornecedor[];
+        const batch = (data ?? []) as unknown as Fornecedor[];
         all.push(...batch);
         if (batch.length < pageSize) break;
         from += pageSize;
       }
-      return all;
+      return withContatos(all);
     },
     staleTime: 0,
     refetchOnMount: "always",

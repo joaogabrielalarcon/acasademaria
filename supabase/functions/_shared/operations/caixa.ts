@@ -23,7 +23,7 @@ export const writeOperation = defineOperation({
 
 export const panelOperation = defineOperation({
   name: "painel_caixa", title: "Painel do Caixa",
-  description: "Lista previstos a pagar e receber vencidos, hoje, próximos N dias e a revisar. Nunca retorna saldos ou somas para administrativo/gestor; totais são exclusivos de admin/diretor. Paginação por seção.",
+  description: "Lista previstos a pagar e receber vencidos, hoje, próximos N dias e a revisar. Nunca retorna saldos ou somas para administrativo; totais são exclusivos de admin/diretor. Paginação por seção.",
   inputSchema: { dias: z.number().int().min(1).max(366).optional(), limite: z.number().int().min(1).max(100).optional(), offset: z.number().int().min(0).optional() },
   annotations: { readOnlyHint: true,idempotentHint: true,openWorldHint: false },
   handler: async ({ dias,limite,offset },context) => {

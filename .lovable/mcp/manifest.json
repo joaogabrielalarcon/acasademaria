@@ -605,7 +605,7 @@
       {
         "name": "painel_vencimentos",
         "title": "Painel de vencimentos",
-        "description": "Eventos não concluídos nos próximos dias (padrão 30), com pessoa, cliente e responsável. Somente admin, administrativo, gestor e diretor recebem também parcelas não pagas próximas e atrasadas. Respeita RLS; não amplia acesso ao calendário.",
+        "description": "Eventos não concluídos nos próximos dias (padrão 30), com pessoa, cliente e responsável. Somente admin, administrativo e diretor recebem também parcelas não pagas próximas e atrasadas. Respeita RLS; não amplia acesso ao calendário.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -645,7 +645,7 @@
       {
         "name": "painel_caixa",
         "title": "Painel do Caixa",
-        "description": "Lista previstos a pagar e receber vencidos, hoje, próximos N dias e a revisar. Nunca retorna saldos ou somas para administrativo/gestor; totais são exclusivos de admin/diretor. Paginação por seção.",
+        "description": "Lista previstos a pagar e receber vencidos, hoje, próximos N dias e a revisar. Nunca retorna saldos ou somas para administrativo; totais são exclusivos de admin/diretor. Paginação por seção.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,

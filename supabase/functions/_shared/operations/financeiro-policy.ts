@@ -1,4 +1,4 @@
-export const FINANCIAL_ROLES = ["admin", "administrativo", "gestor", "diretor"] as const;
+export const FINANCIAL_ROLES = ["admin", "administrativo", "diretor"] as const;
 export const CONSOLIDATED_ROLES = ["admin", "diretor"] as const;
 
 export function canOperateFinance(roles: readonly string[]): boolean {

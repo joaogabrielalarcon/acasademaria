@@ -7059,10 +7059,21 @@ export type Database = {
         Args: { _name: string; _user_id: string }
         Returns: boolean
       }
+      can_access_projeto_arquivos: {
+        Args: { _projeto_id: string; _user_id: string }
+        Returns: boolean
+      }
       can_manage_users: { Args: { _user_id: string }; Returns: boolean }
       can_view_demanda: {
         Args: { _demanda_id: string; _user_id: string }
         Returns: boolean
+      }
+      catalogo_precos: {
+        Args: { p_ids: string[]; p_tipo: string }
+        Returns: {
+          id: string
+          preco_unitario: number
+        }[]
       }
       check_inactive_clients: {
         Args: Record<PropertyKey, never>
@@ -7125,6 +7136,17 @@ export type Database = {
       }
       financeiro_saldos: { Args: { p_data: string }; Returns: Json }
       financeiro_saldos_linhas: { Args: { p_ids: string[] }; Returns: Json }
+      fornecedor_contatos: {
+        Args: { p_ids: string[] }
+        Returns: {
+          cnpj: string
+          email: string
+          endereco: string
+          id: string
+          telefone: string
+          whatsapp: string
+        }[]
+      }
       gerar_codigo_orcamento: { Args: { p_sigla: string }; Returns: string }
       get_colaborador_id: { Args: { _user_id: string }; Returns: string }
       get_user_area: { Args: { _user_id: string }; Returns: string }
@@ -7180,6 +7202,12 @@ export type Database = {
       norm_catalogo: { Args: { t: string }; Returns: string }
       normalize_cnpj: { Args: { _cnpj: string }; Returns: string }
       normalize_fornecedor_nome: { Args: { _nome: string }; Returns: string }
+      pode_ver_contato_fornecedor: {
+        Args: { _user_id: string }
+        Returns: boolean
+      }
+      pode_ver_preco_catalogo: { Args: { _user_id: string }; Returns: boolean }
+      projeto_id_from_path: { Args: { _name: string }; Returns: string }
       record_login_failure: { Args: { _username: string }; Returns: undefined }
       set_fornecedor_mercado: {
         Args: { p_fornecedor_id: string; p_mercado: string }

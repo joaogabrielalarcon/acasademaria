@@ -10,6 +10,14 @@ import {
 } from "./validation.ts";
 import { CASH_COLUMNS } from "./caixa.ts";
 
+// Catalog price and supplier contact columns have no column grant; they come from
+// caller-authorized functions that return nothing for roles outside the matrix.
+const PROTEGIDAS: Record<string, { livres: string; cortadas: string[] }> = {
+  insumos: { livres: "id,nome,categoria,unidade,ativo,created_at,fornecedor_id,ultima_compra,observacoes,updated_at,descricao_produto,volume_apresentacao,tipo_produto,fundido_em,is_base,base_ordem", cortadas: ["preco_unitario"] },
+  plantas: { livres: "id,nome_popular,nome_cientifico,categoria_id,fornecedor_id,dap_cm,unidade,nota_qualidade,ultima_compra,midia,observacoes,ativo,created_at,updated_at,altura_m,altura_min_m,altura_max_m,embalagem,alerta_validacao,porte,fundido_em", cortadas: ["preco_unitario"] },
+  fornecedores: { livres: "id,nome,cidade,estado,observacoes,status,created_at,updated_at,mercado,categoria_fornecedor,nome_alternativo,fundido_em", cortadas: ["cnpj", "telefone", "whatsapp", "email", "endereco"] },
+};
+
 export const operation = defineOperation({
   name: "read_table",
   title: "Ler tabela",
@@ -77,6 +85,19 @@ export const operation = defineOperation({
     const ehEstoque = tabela === "estoque_movimentacoes";
     const financialDefault = tabela==="financeiro_movimentacoes"?CASH_COLUMNS:tabela==="financeiro_contas"?"id,nome,banco,agencia,numero,titular,empresa,ativo,ordem":tabela==="financeiro_categorias"?"id,nome,tipo,grupo,entra_no_resultado,ativo,ordem":tabela==="financeiro_parcelas"?"id,projeto_id,cliente_id,numero_parcela,valor,data_vencimento,status,data_pagamento,valor_recebido,movimentacao_id":"*";
     let colunasPedidas = colunas ?? (ehEstoque ? COLUNAS_ESTOQUE_LIVRES : financialDefault);
+    const protegida = PROTEGIDAS[tabela];
+    if (protegida) {
+      if (ordenar_por && protegida.cortadas.includes(ordenar_por.replace(/^-/, ""))) {
+        return { content: [{ type: "text", text: MSG_FORA_DO_ACESSO }], isError: true };
+      }
+      if (Object.keys(filtros ?? {}).some((c) => protegida.cortadas.includes(c))) {
+        return { content: [{ type: "text", text: MSG_FORA_DO_ACESSO }], isError: true };
+      }
+      const lista = colunas ? colunas.split(",").map((c) => c.trim()).filter(Boolean) : ["*"];
+      const livres = lista.includes("*") ? protegida.livres.split(",") : lista.filter((c) => !protegida.cortadas.includes(c));
+      if (!livres.includes("id")) livres.unshift("id");
+      colunasPedidas = livres.join(",");
+    }
     if (ehEstoque && colunas) {
       const lista = colunas.split(",").map((c) => c.trim()).filter(Boolean);
       const livres = lista.filter((c) => !COLUNAS_ESTOQUE_VALOR.includes(c));
@@ -124,6 +145,15 @@ export const operation = defineOperation({
         const x = mapa.get(r.id as string);
         return { ...r, preco_unitario: x?.preco_unitario ?? null, valor_total: x?.valor_total ?? null };
       });
+    }
+
+    if (protegida && base.length) {
+      const ids = base.map((r) => r.id as string);
+      const { data: extra } = tabela === "fornecedores"
+        ? await supabase.rpc("fornecedor_contatos", { p_ids: ids })
+        : await supabase.rpc("catalogo_precos", { p_tipo: tabela === "insumos" ? "insumo" : "planta", p_ids: ids });
+      const mapa = new Map(((extra ?? []) as Array<Record<string, unknown>>).map((x) => [x.id as string, x]));
+      if (mapa.size) base = base.map((r) => ({ ...r, ...(mapa.get(r.id as string) ?? {}) }));
     }
 
     const linhas = restrito ? cortarLinhas(tabela, base) : base;

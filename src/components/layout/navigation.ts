@@ -88,7 +88,7 @@ export const comprasIcon = ShoppingCart;
 export const comprasRoles: AppRole[] = ["admin", "administrativo", "gestao_campo", "arquitetura"];
 
 export const financeiroNavigationItems: NavigationItem[] = [
-  { title: "Caixa", icon: DollarSign, href: "/financeiro/caixa", roles: ["admin", "administrativo","gestor","diretor"] },
+  { title: "Caixa", icon: DollarSign, href: "/financeiro/caixa", roles: ["admin", "administrativo", "diretor"] },
   { title: "Conciliação", icon: Landmark, href: "/conciliacao", roles: ["admin", "administrativo"] },
 ];
 

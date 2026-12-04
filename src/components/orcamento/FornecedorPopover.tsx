@@ -1,3 +1,4 @@
+import { withContatos } from "@/services/catalogo-sensivel";
 import { useState, useMemo } from "react";
 import {
   Phone, MessageCircle, Mail, MapPin, Copy, Info, Loader2, Star,
@@ -45,11 +46,13 @@ export function FornecedorPopover({ fornecedorId, nome, itemId, itemTipo, onAval
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("fornecedores")
-        .select("id, nome, cnpj, telefone, email, endereco, cidade, estado, observacoes, status, created_at, updated_at, created_by, updated_by, whatsapp, mercado, categoria_fornecedor, nome_alternativo, fundido_em")
+        .select("id, nome, cidade, estado, observacoes, status, created_at, updated_at, created_by, updated_by, mercado, categoria_fornecedor, nome_alternativo, fundido_em")
         .eq("id", fornecedorId)
         .maybeSingle();
       if (error) throw error;
-      return data;
+      if (!data) return data;
+      const [comContato] = await withContatos([data]);
+      return comContato;
     },
   });
 
