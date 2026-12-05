@@ -183,6 +183,13 @@
       "when": 1796474585429,
       "tag": "0025_caixa_v2_auditoria_e_dados_pagamento",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796475188458,
+      "tag": "0026_caixa_v2_lancamentos_centro_categorias",
+      "breakpoints": true
     }
   ]
 }

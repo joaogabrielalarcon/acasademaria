@@ -2942,11 +2942,14 @@ export type Database = {
         Row: {
           ativo: boolean
           created_at: string
+          criada_por: string | null
           entra_no_resultado: boolean
           grupo: string
           id: string
+          mesclada_em_id: string | null
           nome: string
           ordem: number
+          status: string
           tipo: string
           updated_at: string
         }
@@ -2954,26 +2957,40 @@ export type Database = {
         Insert: {
           ativo?: boolean
           created_at?: string
+          criada_por?: string | null
           entra_no_resultado?: boolean
           grupo: string
           id?: string
+          mesclada_em_id?: string | null
           nome: string
           ordem?: number
+          status?: string
           tipo: string
           updated_at?: string
         }
         Update: {
           ativo?: boolean
           created_at?: string
+          criada_por?: string | null
           entra_no_resultado?: boolean
           grupo?: string
           id?: string
+          mesclada_em_id?: string | null
           nome?: string
           ordem?: number
+          status?: string
           tipo?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "financeiro_categorias_mesclada_em_id_fkey"
+            columns: ["mesclada_em_id"]
+            isOneToOne: false
+            referencedRelation: "financeiro_categorias"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       financeiro_contas: {
         Row: {
@@ -3031,24 +3048,31 @@ export type Database = {
           categoria: string
           categoria_id: string | null
           cliente_id: string | null
+          codigo_barras: string | null
           colaborador_id: string | null
           comprovante_path: string | null
           conta_id: string | null
           created_at: string
           criado_por: string | null
+          dados_pagamento_id: string | null
           data_movimentacao: string
           data_pagamento: string | null
           data_vencimento: string | null
           descricao: string
+          destino_pagamento_snapshot: Json | null
           documento: string | null
+          documento_path: string | null
           estoque_movimentacao_id: string | null
           forma_pagamento: string | null
           fornecedor_id: string | null
           id: string
           id_externo: string | null
+          numero_documento: string | null
           observacoes: string | null
           origem: string
           parcela_id: string | null
+          parcela_numero: number | null
+          parcela_total: number | null
           projeto_id: string | null
           recorrencia_id: string | null
           registrado_por_nome: string | null
@@ -3063,27 +3087,34 @@ export type Database = {
         Insert: {
           area_id?: string | null
           atualizado_por?: string | null
-          categoria?: string
+          categoria: string
           categoria_id?: string | null
           cliente_id?: string | null
+          codigo_barras?: string | null
           colaborador_id?: string | null
           comprovante_path?: string | null
           conta_id?: string | null
           created_at?: string
           criado_por?: string | null
+          dados_pagamento_id?: string | null
           data_movimentacao?: string
           data_pagamento?: string | null
           data_vencimento?: string | null
           descricao: string
+          destino_pagamento_snapshot?: Json | null
           documento?: string | null
+          documento_path?: string | null
           estoque_movimentacao_id?: string | null
           forma_pagamento?: string | null
           fornecedor_id?: string | null
           id?: string
           id_externo?: string | null
+          numero_documento?: string | null
           observacoes?: string | null
           origem?: string
           parcela_id?: string | null
+          parcela_numero?: number | null
+          parcela_total?: number | null
           projeto_id?: string | null
           recorrencia_id?: string | null
           registrado_por_nome?: string | null
@@ -3100,24 +3131,31 @@ export type Database = {
           categoria?: string
           categoria_id?: string | null
           cliente_id?: string | null
+          codigo_barras?: string | null
           colaborador_id?: string | null
           comprovante_path?: string | null
           conta_id?: string | null
           created_at?: string
           criado_por?: string | null
+          dados_pagamento_id?: string | null
           data_movimentacao?: string
           data_pagamento?: string | null
           data_vencimento?: string | null
           descricao?: string
+          destino_pagamento_snapshot?: Json | null
           documento?: string | null
+          documento_path?: string | null
           estoque_movimentacao_id?: string | null
           forma_pagamento?: string | null
           fornecedor_id?: string | null
           id?: string
           id_externo?: string | null
+          numero_documento?: string | null
           observacoes?: string | null
           origem?: string
           parcela_id?: string | null
+          parcela_numero?: number | null
+          parcela_total?: number | null
           projeto_id?: string | null
           recorrencia_id?: string | null
           registrado_por_nome?: string | null
@@ -3169,6 +3207,13 @@ export type Database = {
             columns: ["conta_id"]
             isOneToOne: false
             referencedRelation: "financeiro_contas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_movimentacoes_dados_pagamento_id_fkey"
+            columns: ["dados_pagamento_id"]
+            isOneToOne: false
+            referencedRelation: "dados_pagamento"
             referencedColumns: ["id"]
           },
           {
@@ -7207,6 +7252,10 @@ export type Database = {
         }[]
       }
       fin1_authorized: { Args: { p_totals?: boolean }; Returns: boolean }
+      financeiro_categoria_decidir: {
+        Args: { p_acao: string; p_destino?: string; p_id: string }
+        Returns: Json
+      }
       financeiro_importar: {
         Args: { p_confirmado?: boolean; p_linhas: Json }
         Returns: Json
