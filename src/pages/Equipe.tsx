@@ -590,7 +590,7 @@ export default function Equipe() {
         if (error) throw error;
         toast({ title: "Colaborador atualizado", description: "As informações foram salvas com sucesso." });
       } else {
-        const { data: newColaborador, error } = await supabase.from("colaboradores").insert(payload).select().single();
+        const { data: newColaborador, error } = await supabase.from("colaboradores").insert(payload).select("id").single();
         if (error) throw error;
 
         // Save pending document from AI extraction

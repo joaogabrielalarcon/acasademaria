@@ -45,3 +45,72 @@ export const panelOperation = defineOperation({
     const result=jsonValue(output);return {content:[{type:"text" as const,text:JSON.stringify(result)}],structuredContent:output};
   },
 });
+// Caixa V2: same server functions the screen uses, so the connector and Mafe follow identical role rules.
+// Payment keys are never exposed here: copying a payment destination is a screen-only action.
+type RpcCall = { fn: string; args: Record<string, unknown> };
+
+function v2Read(consulta: string, input: Record<string, unknown>): RpcCall {
+  switch (consulta) {
+    case "lista": return { fn: "caixa_lista", args: { p_aba: input.aba ?? "pagar", p_filtros: input.filtros ?? {}, p_cursor: input.cursor ?? null, p_limite: 50 } };
+    case "detalhe": return { fn: "caixa_detalhe", args: { p_id: input.id } };
+    case "catalogos": return { fn: "caixa_catalogos", args: {} };
+    case "sugestoes": return { fn: "caixa_sugestoes", args: { p: input } };
+    case "pendencias": return { fn: "caixa_pendencias", args: {} };
+    default: return { fn: "caixa_parecidos", args: { p_tipo: input.tipo, p_nome: input.nome } };
+  }
+}
+
+function stripPaymentKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stripPaymentKeys);
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (["final", "chave_pix", "agencia", "conta", "documento_titular", "codigo_barras", "destino_pagamento_snapshot"].includes(k)) continue;
+      out[k] = stripPaymentKeys(v);
+    }
+    return out;
+  }
+  return value;
+}
+
+export const readV2Operation = defineOperation({
+  name: "consultar_caixa", title: "Consultar Caixa",
+  description: "Consultas do Caixa V2: lista (aba pagar|receber|extrato, filtros, cursor; 50 por página; somas só para admin/diretor), detalhe, catalogos, sugestoes, pendencias (só admin/diretor) e parecidos (tipo fornecedor|cliente|projeto, nome). Nunca devolve chave Pix, conta ou linha digitável.",
+  inputSchema: { consulta: z.enum(["lista","detalhe","catalogos","sugestoes","pendencias","parecidos"]), dados: z.record(z.string(), z.unknown()).optional() },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ consulta, dados }, context) => {
+    const denial = await requireAuth(context); if (denial) return denial;
+    const call = v2Read(consulta, dados ?? {});
+    const response = await context.db.rpc(call.fn, call.args);
+    if (response.error) return failure(response.error.message);
+    const result = jsonValue({ resultado: stripPaymentKeys(response.data) });
+    return { content: [{ type: "text" as const, text: JSON.stringify(result) }], structuredContent: result };
+  },
+});
+
+export const writeV2Operation = defineOperation({
+  name: "operar_caixa_v2", title: "Operar Caixa V2",
+  description: "Lançar vários (lote), parcelar (divide o total, centavos na última), repetir todo mês até uma data, criar fornecedor, cliente ou projeto sem sair, aprovar ou mesclar categoria e confirmar dado de pagamento (só admin/diretor). Sem confirmado devolve a prévia (duplicados desmarcados, parecidos); gravar exige confirmação explícita da pessoa, nunca confirme por ela.",
+  inputSchema: {
+    acao: z.enum(["lote","parcelar","repetir","criar","decidir_categoria","confirmar_dado"]),
+    dados: z.record(z.string(), z.unknown()),
+    confirmado: z.boolean().optional(),
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  handler: async ({ acao, dados, confirmado }, context) => {
+    const denial = await requireAuth(context); if (denial) return denial;
+    const ok = Boolean(context.confirmed || confirmado);
+    if (!ok && (acao === "decidir_categoria" || acao === "confirmar_dado")) return failure("Mostre a decisão e obtenha confirmação humana explícita antes de gravar.");
+    const call: RpcCall =
+      acao === "lote" ? { fn: "caixa_lote", args: { p_linhas: dados.linhas ?? [], p_confirmado: ok } }
+      : acao === "parcelar" ? { fn: "caixa_parcelar", args: { p_dados: dados.lancamento ?? {}, p_modo: "parcelar", p_vezes: dados.vezes ?? null, p_ate: null, p_confirmado: ok } }
+      : acao === "repetir" ? { fn: "caixa_parcelar", args: { p_dados: dados.lancamento ?? {}, p_modo: "repetir", p_vezes: null, p_ate: dados.ate ?? null, p_confirmado: ok } }
+      : acao === "criar" ? { fn: "caixa_criar", args: { p_tipo: dados.tipo, p_dados: dados.dados ?? {}, p_confirmado: ok } }
+      : acao === "decidir_categoria" ? { fn: "financeiro_categoria_decidir", args: { p_id: dados.id, p_acao: dados.decisao, p_destino: dados.destino_id ?? null } }
+      : { fn: "caixa_confirmar_dado", args: { p_id: dados.id } };
+    const response = await context.db.rpc(call.fn, call.args);
+    if (response.error) return failure(response.error.message);
+    const result = jsonValue({ confirmado: ok, resultado: stripPaymentKeys(response.data) });
+    return { content: [{ type: "text" as const, text: JSON.stringify(result) }], structuredContent: result };
+  },
+});

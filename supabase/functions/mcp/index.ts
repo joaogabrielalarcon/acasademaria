@@ -892,12 +892,79 @@ var panelOperation = defineOperation({
     return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: output };
   }
 });
+function v2Read(consulta, input) {
+  switch (consulta) {
+    case "lista":
+      return { fn: "caixa_lista", args: { p_aba: input.aba ?? "pagar", p_filtros: input.filtros ?? {}, p_cursor: input.cursor ?? null, p_limite: 50 } };
+    case "detalhe":
+      return { fn: "caixa_detalhe", args: { p_id: input.id } };
+    case "catalogos":
+      return { fn: "caixa_catalogos", args: {} };
+    case "sugestoes":
+      return { fn: "caixa_sugestoes", args: { p: input } };
+    case "pendencias":
+      return { fn: "caixa_pendencias", args: {} };
+    default:
+      return { fn: "caixa_parecidos", args: { p_tipo: input.tipo, p_nome: input.nome } };
+  }
+}
+function stripPaymentKeys(value) {
+  if (Array.isArray(value)) return value.map(stripPaymentKeys);
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (["final", "chave_pix", "agencia", "conta", "documento_titular", "codigo_barras", "destino_pagamento_snapshot"].includes(k)) continue;
+      out[k] = stripPaymentKeys(v);
+    }
+    return out;
+  }
+  return value;
+}
+var readV2Operation = defineOperation({
+  name: "consultar_caixa",
+  title: "Consultar Caixa",
+  description: "Consultas do Caixa V2: lista (aba pagar|receber|extrato, filtros, cursor; 50 por p\xE1gina; somas s\xF3 para admin/diretor), detalhe, catalogos, sugestoes, pendencias (s\xF3 admin/diretor) e parecidos (tipo fornecedor|cliente|projeto, nome). Nunca devolve chave Pix, conta ou linha digit\xE1vel.",
+  inputSchema: { consulta: z8.enum(["lista", "detalhe", "catalogos", "sugestoes", "pendencias", "parecidos"]), dados: z8.record(z8.string(), z8.unknown()).optional() },
+  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  handler: async ({ consulta, dados }, context) => {
+    const denial = await requireAuth2(context);
+    if (denial) return denial;
+    const call = v2Read(consulta, dados ?? {});
+    const response = await context.db.rpc(call.fn, call.args);
+    if (response.error) return failure(response.error.message);
+    const result = jsonValue({ resultado: stripPaymentKeys(response.data) });
+    return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
+  }
+});
+var writeV2Operation = defineOperation({
+  name: "operar_caixa_v2",
+  title: "Operar Caixa V2",
+  description: "Lan\xE7ar v\xE1rios (lote), parcelar (divide o total, centavos na \xFAltima), repetir todo m\xEAs at\xE9 uma data, criar fornecedor, cliente ou projeto sem sair, aprovar ou mesclar categoria e confirmar dado de pagamento (s\xF3 admin/diretor). Sem confirmado devolve a pr\xE9via (duplicados desmarcados, parecidos); gravar exige confirma\xE7\xE3o expl\xEDcita da pessoa, nunca confirme por ela.",
+  inputSchema: {
+    acao: z8.enum(["lote", "parcelar", "repetir", "criar", "decidir_categoria", "confirmar_dado"]),
+    dados: z8.record(z8.string(), z8.unknown()),
+    confirmado: z8.boolean().optional()
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  handler: async ({ acao, dados, confirmado }, context) => {
+    const denial = await requireAuth2(context);
+    if (denial) return denial;
+    const ok = Boolean(context.confirmed || confirmado);
+    if (!ok && (acao === "decidir_categoria" || acao === "confirmar_dado")) return failure("Mostre a decis\xE3o e obtenha confirma\xE7\xE3o humana expl\xEDcita antes de gravar.");
+    const call = acao === "lote" ? { fn: "caixa_lote", args: { p_linhas: dados.linhas ?? [], p_confirmado: ok } } : acao === "parcelar" ? { fn: "caixa_parcelar", args: { p_dados: dados.lancamento ?? {}, p_modo: "parcelar", p_vezes: dados.vezes ?? null, p_ate: null, p_confirmado: ok } } : acao === "repetir" ? { fn: "caixa_parcelar", args: { p_dados: dados.lancamento ?? {}, p_modo: "repetir", p_vezes: null, p_ate: dados.ate ?? null, p_confirmado: ok } } : acao === "criar" ? { fn: "caixa_criar", args: { p_tipo: dados.tipo, p_dados: dados.dados ?? {}, p_confirmado: ok } } : acao === "decidir_categoria" ? { fn: "financeiro_categoria_decidir", args: { p_id: dados.id, p_acao: dados.decisao, p_destino: dados.destino_id ?? null } } : { fn: "caixa_confirmar_dado", args: { p_id: dados.id } };
+    const response = await context.db.rpc(call.fn, call.args);
+    if (response.error) return failure(response.error.message);
+    const result = jsonValue({ confirmado: ok, resultado: stripPaymentKeys(response.data) });
+    return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
+  }
+});
 
 // supabase/functions/_shared/operations/read-table.ts
 var PROTEGIDAS = {
   insumos: { livres: "id,nome,categoria,unidade,ativo,created_at,fornecedor_id,ultima_compra,observacoes,updated_at,descricao_produto,volume_apresentacao,tipo_produto,fundido_em,is_base,base_ordem", cortadas: ["preco_unitario"] },
   plantas: { livres: "id,nome_popular,nome_cientifico,categoria_id,fornecedor_id,dap_cm,unidade,nota_qualidade,ultima_compra,midia,observacoes,ativo,created_at,updated_at,altura_m,altura_min_m,altura_max_m,embalagem,alerta_validacao,porte,fundido_em", cortadas: ["preco_unitario"] },
-  fornecedores: { livres: "id,nome,cidade,estado,observacoes,status,created_at,updated_at,mercado,categoria_fornecedor,nome_alternativo,fundido_em", cortadas: ["cnpj", "telefone", "whatsapp", "email", "endereco"] }
+  fornecedores: { livres: "id,nome,cidade,estado,observacoes,status,created_at,updated_at,mercado,categoria_fornecedor,nome_alternativo,fundido_em", cortadas: ["cnpj", "telefone", "whatsapp", "email", "endereco"] },
+  colaboradores: { livres: "id,nome,cargo,ativo,created_at,area,telefone,endereco,cidade,estado,cep,maquinas_ids,tamanho_camiseta,tamanho_calca,tamanho_calcado,observacoes,data_nascimento,cpf,area_id,foto_url,user_id,email,username,created_by,updated_by,sub_equipe,updated_at,possui_conducao,tipo_conducao,possui_cnh,tipo_cnh,tamanho_luva,tipo_vinculo,nota_coordenacao,nota_coordenacao_updated_by,nota_coordenacao_updated_at,data_admissao,cnh_validade", cortadas: ["pagar_pela_conta_id", "situacao_registro", "data_registro"] }
 };
 var operation5 = defineOperation({
   name: "read_table",

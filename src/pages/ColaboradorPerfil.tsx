@@ -1,3 +1,4 @@
+import { COLABORADOR_COLUMNS } from "@/services/colaboradores-colunas";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -685,7 +686,7 @@ export default function ColaboradorPerfil() {
   const { data: colab, isLoading, error, refetch } = useQuery({
     queryKey: ["colaborador", id],
     queryFn: async () => {
-      const { data, error } = await supabase.from("colaboradores").select("*").eq("id", id!).maybeSingle();
+      const { data, error } = await supabase.from("colaboradores").select(COLABORADOR_COLUMNS).eq("id", id!).maybeSingle();
       if (error) throw error;
       return data;
     },

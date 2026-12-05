@@ -197,6 +197,34 @@
       "when": 1796475480031,
       "tag": "0027_caixa_v2_categoria_legada_opcional",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796475685569,
+      "tag": "0028_caixa_v2_colaboradores_pagamento",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796475799898,
+      "tag": "0029_caixa_v2_funcoes",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796475829639,
+      "tag": "0030_caixa_v2_lista_volatil",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796475892213,
+      "tag": "0031_caixa_v2_operar_campos_novos",
+      "breakpoints": true
     }
   ]
 }

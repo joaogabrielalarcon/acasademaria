@@ -1002,6 +1002,7 @@ export type Database = {
           created_by: string | null
           data_admissao: string | null
           data_nascimento: string | null
+          data_registro: string | null
           email: string | null
           endereco: string | null
           estado: string | null
@@ -1013,8 +1014,10 @@ export type Database = {
           nota_coordenacao_updated_at: string | null
           nota_coordenacao_updated_by: string | null
           observacoes: string | null
+          pagar_pela_conta_id: string | null
           possui_cnh: boolean | null
           possui_conducao: boolean | null
+          situacao_registro: string | null
           sub_equipe: string | null
           tamanho_calca: string | null
           tamanho_calcado: string | null
@@ -1043,6 +1046,7 @@ export type Database = {
           created_by?: string | null
           data_admissao?: string | null
           data_nascimento?: string | null
+          data_registro?: string | null
           email?: string | null
           endereco?: string | null
           estado?: string | null
@@ -1054,8 +1058,10 @@ export type Database = {
           nota_coordenacao_updated_at?: string | null
           nota_coordenacao_updated_by?: string | null
           observacoes?: string | null
+          pagar_pela_conta_id?: string | null
           possui_cnh?: boolean | null
           possui_conducao?: boolean | null
+          situacao_registro?: string | null
           sub_equipe?: string | null
           tamanho_calca?: string | null
           tamanho_calcado?: string | null
@@ -1083,6 +1089,7 @@ export type Database = {
           created_by?: string | null
           data_admissao?: string | null
           data_nascimento?: string | null
+          data_registro?: string | null
           email?: string | null
           endereco?: string | null
           estado?: string | null
@@ -1094,8 +1101,10 @@ export type Database = {
           nota_coordenacao_updated_at?: string | null
           nota_coordenacao_updated_by?: string | null
           observacoes?: string | null
+          pagar_pela_conta_id?: string | null
           possui_cnh?: boolean | null
           possui_conducao?: boolean | null
+          situacao_registro?: string | null
           sub_equipe?: string | null
           tamanho_calca?: string | null
           tamanho_calcado?: string | null
@@ -1116,6 +1125,13 @@ export type Database = {
             columns: ["area_id"]
             isOneToOne: false
             referencedRelation: "areas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "colaboradores_pagar_pela_conta_id_fkey"
+            columns: ["pagar_pela_conta_id"]
+            isOneToOne: false
+            referencedRelation: "financeiro_contas"
             referencedColumns: ["id"]
           },
         ]
@@ -3082,8 +3098,32 @@ export type Database = {
           transferencia_id: string | null
           updated_at: string
           valor: number
+          fin2_destino: {
+            agencia: string | null
+            apelido: string | null
+            ativo: boolean
+            atualizado_por: string | null
+            banco: string | null
+            chave_pix: string | null
+            colaborador_id: string | null
+            confirmado: boolean
+            confirmado_em: string | null
+            confirmado_por: string | null
+            conta: string | null
+            created_at: string
+            criado_por: string | null
+            documento_titular: string | null
+            fornecedor_id: string | null
+            id: string
+            principal: boolean
+            tipo: string
+            tipo_chave: string | null
+            tipo_conta: string | null
+            titular: string | null
+            updated_at: string
+          } | null
         }
-        ComputedFields: never
+        ComputedFields: "fin2_destino"
         Insert: {
           area_id?: string | null
           atualizado_por?: string | null
@@ -7195,6 +7235,43 @@ export type Database = {
           unidade: string
         }[]
       }
+      caixa_catalogos: { Args: Record<PropertyKey, never>; Returns: Json }
+      caixa_confirmar_dado: { Args: { p_id: string }; Returns: undefined }
+      caixa_copiar_pagamento: { Args: { p_id: string }; Returns: Json }
+      caixa_criar: {
+        Args: { p_confirmado?: boolean; p_dados: Json; p_tipo: string }
+        Returns: Json
+      }
+      caixa_detalhe: { Args: { p_id: string }; Returns: Json }
+      caixa_lista: {
+        Args: {
+          p_aba: string
+          p_cursor?: Json
+          p_filtros?: Json
+          p_limite?: number
+        }
+        Returns: Json
+      }
+      caixa_lote: {
+        Args: { p_confirmado?: boolean; p_linhas: Json }
+        Returns: Json
+      }
+      caixa_parcelar: {
+        Args: {
+          p_ate?: string
+          p_confirmado?: boolean
+          p_dados: Json
+          p_modo: string
+          p_vezes?: number
+        }
+        Returns: Json
+      }
+      caixa_parecidos: {
+        Args: { p_nome: string; p_tipo: string }
+        Returns: Json
+      }
+      caixa_pendencias: { Args: Record<PropertyKey, never>; Returns: Json }
+      caixa_sugestoes: { Args: { p: Json }; Returns: Json }
       can_access_avaliacao: {
         Args: { p_colaborador_id: string; p_user_id: string }
         Returns: boolean
@@ -7235,6 +7312,25 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      colaborador_financeiro: {
+        Args: { p_ids: string[] }
+        Returns: {
+          data_registro: string
+          empresa: string
+          id: string
+          pagar_pela_conta_id: string
+          situacao_registro: string
+        }[]
+      }
+      colaborador_financeiro_salvar: {
+        Args: {
+          p_conta: string
+          p_data_registro: string
+          p_id: string
+          p_situacao: string
+        }
+        Returns: undefined
+      }
       create_diario_visita_with_details: {
         Args: { payload: Json }
         Returns: string
@@ -7252,6 +7348,45 @@ export type Database = {
         }[]
       }
       fin1_authorized: { Args: { p_totals?: boolean }; Returns: boolean }
+      fin2_centro_ok: { Args: { p: Json }; Returns: boolean }
+      fin2_destino: {
+        Args: {
+          p_mov: Omit<
+            Database["public"]["Tables"]["financeiro_movimentacoes"]["Row"],
+            Database["public"]["Tables"]["financeiro_movimentacoes"]["ComputedFields"]
+          >
+        }
+        Returns: {
+          agencia: string | null
+          apelido: string | null
+          ativo: boolean
+          atualizado_por: string | null
+          banco: string | null
+          chave_pix: string | null
+          colaborador_id: string | null
+          confirmado: boolean
+          confirmado_em: string | null
+          confirmado_por: string | null
+          conta: string | null
+          created_at: string
+          criado_por: string | null
+          documento_titular: string | null
+          fornecedor_id: string | null
+          id: string
+          principal: boolean
+          tipo: string
+          tipo_chave: string | null
+          tipo_conta: string | null
+          titular: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "financeiro_movimentacoes"
+          to: "dados_pagamento"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       financeiro_categoria_decidir: {
         Args: { p_acao: string; p_destino?: string; p_id: string }
         Returns: Json

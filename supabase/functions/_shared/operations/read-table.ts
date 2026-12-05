@@ -16,6 +16,7 @@ const PROTEGIDAS: Record<string, { livres: string; cortadas: string[] }> = {
   insumos: { livres: "id,nome,categoria,unidade,ativo,created_at,fornecedor_id,ultima_compra,observacoes,updated_at,descricao_produto,volume_apresentacao,tipo_produto,fundido_em,is_base,base_ordem", cortadas: ["preco_unitario"] },
   plantas: { livres: "id,nome_popular,nome_cientifico,categoria_id,fornecedor_id,dap_cm,unidade,nota_qualidade,ultima_compra,midia,observacoes,ativo,created_at,updated_at,altura_m,altura_min_m,altura_max_m,embalagem,alerta_validacao,porte,fundido_em", cortadas: ["preco_unitario"] },
   fornecedores: { livres: "id,nome,cidade,estado,observacoes,status,created_at,updated_at,mercado,categoria_fornecedor,nome_alternativo,fundido_em", cortadas: ["cnpj", "telefone", "whatsapp", "email", "endereco"] },
+  colaboradores: { livres: "id,nome,cargo,ativo,created_at,area,telefone,endereco,cidade,estado,cep,maquinas_ids,tamanho_camiseta,tamanho_calca,tamanho_calcado,observacoes,data_nascimento,cpf,area_id,foto_url,user_id,email,username,created_by,updated_by,sub_equipe,updated_at,possui_conducao,tipo_conducao,possui_cnh,tipo_cnh,tamanho_luva,tipo_vinculo,nota_coordenacao,nota_coordenacao_updated_by,nota_coordenacao_updated_at,data_admissao,cnh_validade", cortadas: ["pagar_pela_conta_id", "situacao_registro", "data_registro"] },
 };
 
 export const operation = defineOperation({

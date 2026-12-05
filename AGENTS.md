@@ -27,3 +27,6 @@
 - dados_pagamento confirmation is enforced by the dados_pagamento_guard trigger: key changes reset confirmado and only fin1_authorized(true) roles confirm.
 - Missing cost center never blocks a ledger insert: fin2_centro_custo flags revisar and inherits cliente_id from projeto; mandatory choice is enforced by Caixa functions and UI.
 - Category approval and merge go only through financeiro_categoria_decidir (admin/diretor); categories created by other finance roles are forced to pendente by trigger.
+- Caixa V2 reads go through caixa_lista/caixa_detalhe/caixa_catalogos (SECURITY DEFINER, fin1_authorized); group sums are null unless fin1_authorized(true), so R2 holds server-side.
+- Payment destination copy is screen-only (caixa_copiar_pagamento); connector and Mafe strip payment keys from every Caixa V2 response.
+- colaboradores payroll fields (pagar_pela_conta_id, situacao_registro, data_registro) have no column grant; read/write via colaborador_financeiro*, and app selects use COLABORADOR_COLUMNS.

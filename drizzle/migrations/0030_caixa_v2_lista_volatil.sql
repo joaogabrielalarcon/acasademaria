@@ -1,0 +1,1 @@
+ALTER FUNCTION public.caixa_lista(text, jsonb, jsonb, integer) VOLATILE;

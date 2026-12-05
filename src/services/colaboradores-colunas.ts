@@ -1,0 +1,2 @@
+// Explicit projection: payroll and payment columns have no column grant and are read via Caixa functions.
+export const COLABORADOR_COLUMNS = "id,nome,cargo,ativo,created_at,area,telefone,endereco,cidade,estado,cep,maquinas_ids,tamanho_camiseta,tamanho_calca,tamanho_calcado,observacoes,data_nascimento,cpf,area_id,foto_url,user_id,email,username,created_by,updated_by,sub_equipe,updated_at,possui_conducao,tipo_conducao,possui_cnh,tipo_cnh,tamanho_luva,tipo_vinculo,nota_coordenacao,nota_coordenacao_updated_by,nota_coordenacao_updated_at,data_admissao,cnh_validade";
