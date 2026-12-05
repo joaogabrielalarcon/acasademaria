@@ -1,0 +1,1 @@
+ALTER TABLE public.financeiro_movimentacoes ALTER COLUMN categoria DROP NOT NULL;

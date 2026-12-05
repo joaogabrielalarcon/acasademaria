@@ -25,3 +25,5 @@
 - RLS policies wrap user-constant checks (has_role, has_any_role, is_manager_or_admin, auth.uid()) in (SELECT ...) so they run once per query; row-dependent calls stay per row.
 - Caixa audit trail reuses audit_status_changes (acao, antes, depois) fed by the single audit_row_changes trigger; payment keys are masked in it so history never leaks bank data.
 - dados_pagamento confirmation is enforced by the dados_pagamento_guard trigger: key changes reset confirmado and only fin1_authorized(true) roles confirm.
+- Missing cost center never blocks a ledger insert: fin2_centro_custo flags revisar and inherits cliente_id from projeto; mandatory choice is enforced by Caixa functions and UI.
+- Category approval and merge go only through financeiro_categoria_decidir (admin/diretor); categories created by other finance roles are forced to pendente by trigger.

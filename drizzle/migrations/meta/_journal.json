@@ -190,6 +190,13 @@
       "when": 1796475188458,
       "tag": "0026_caixa_v2_lancamentos_centro_categorias",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796475480031,
+      "tag": "0027_caixa_v2_categoria_legada_opcional",
+      "breakpoints": true
     }
   ]
 }

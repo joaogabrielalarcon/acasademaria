@@ -3045,7 +3045,7 @@ export type Database = {
         Row: {
           area_id: string | null
           atualizado_por: string | null
-          categoria: string
+          categoria: string | null
           categoria_id: string | null
           cliente_id: string | null
           codigo_barras: string | null
@@ -3087,7 +3087,7 @@ export type Database = {
         Insert: {
           area_id?: string | null
           atualizado_por?: string | null
-          categoria: string
+          categoria?: string | null
           categoria_id?: string | null
           cliente_id?: string | null
           codigo_barras?: string | null
@@ -3128,7 +3128,7 @@ export type Database = {
         Update: {
           area_id?: string | null
           atualizado_por?: string | null
-          categoria?: string
+          categoria?: string | null
           categoria_id?: string | null
           cliente_id?: string | null
           codigo_barras?: string | null
