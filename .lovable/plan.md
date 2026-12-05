@@ -1,43 +1,36 @@
-# Diagnóstico de segurança (só leitura, nada alterado)
+# Caixa V2 · Etapa 1 (itens 1 a 14), comparação com o que existe
 
-Varredura de 04/12/2026: 12 achados de nível erro no banco, 2 críticos nas dependências e 0 erro no linter (o linter só trouxe avisos). Nenhum achado deixa alguém **sem login** ler ou alterar dados. Todos exigem uma conta ativa no sistema.
+## (a) O que já existe e será reusado
+- financeiro_movimentacoes: já tem conta, categoria_id, projeto, cliente, colaborador, área, parcela, recorrencia_id, transferencia_id, revisar, origem, id_externo e 19 índices (conta, projeto, área, categoria, vencimento com status). **Hoje está vazia (0 linhas)**, e financeiro_parcelas também.
+- audit_status_changes (67 linhas, só inserção) já recebe o Caixa via fin1_audit_movement. Vira a base da R1.
+- financeiro_categorias (36, com "Pessoal, fora da empresa" e as duas de transferência), financeiro_contas (FIN-1.1, sem mudança).
+- financeiro_operar (motor único de baixa, parcial, cancelamento), financeiro_saldos, financeiro_saldos_linhas, financeiro_resumo e fin1_authorized(p_totals), que já corta totais para quem não é admin ou diretor.
+- Bucket financeiro-comprovantes (privado, link de 5 min), pg_trgm já instalado (4 índices), catalogo_apelidos, nome_alternativo.
 
-## Achados
+## (b) O que será criado ou alterado, na ordem
+1. Auditoria: estender audit_status_changes (acao, campos antes e depois em jsonb, índice por tabela, registro e data), uma função de gatilho genérica, leitura admin e diretor, administrativo só no Caixa.
+2. dados_pagamento: tabela nova, RLS admin, diretor e administrativo, CHECK "exatamente um favorecido", único principal ativo, gatilho que zera confirmado ao mudar banco, agência, conta ou chave, confirmar só admin e diretor.
+3. Movimentações: dados_pagamento_id, destino_pagamento_snapshot, parcela_numero, parcela_total, numero_documento, codigo_barras, documento_path; categoria legada sem padrão e fora do contrato de gravação.
+4. Centro de custo: CHECK projeto OU área com exceções, criado NOT VALID; gatilho liga cliente do projeto; antigos e importados sem centro recebem revisar.
+5. Categorias: status, criada_por, mesclada_em_id; função de aprovar e mesclar (move os lançamentos).
+6. Colaboradores: pagar_pela_conta_id, situacao_registro, data_registro, com corte por coluna como no catálogo.
+7. Funções: caixa_lista (50 por página, cursor, contagem e soma por grupo, soma vazia fora de admin e diretor), caixa_detalhe, caixa_catalogos, copiar dado de pagamento (recusa não confirmado), lançar vários, repetir e parcelar, editar série, sugestões, criar fornecedor, projeto e cliente com parecidos, pendências do Meu Dia.
+8. Índices: parcial em vencimento em aberto, trigramas em descrição, auditoria.
+9. Conector e Mafe pela camada compartilhada, mesmas regras.
 
-| nº | Achado | Nível | Objeto | O que alguém mal-intencionado consegue de fato | Dado exposto | Idade | Correção proposta e risco de quebrar tela |
-|---|---|---|---|---|---|---|---|
-| 1 | Qualquer usuário logado lê todos os fornecedores | Erro | tabela fornecedores | Qualquer usuário logado, inclusive operador_campo, pode copiar a lista inteira: nome, CNPJ, e-mail e telefone | Dado de contato de empresas (pessoal se for MEI/pessoa física) | Antigo | Leitura completa só para admin, administrativo, gestor e diretor; demais papéis veem só nome via a busca existente. Risco médio: seletores de fornecedor no diário e na cotação |
-| 2 | Qualquer usuário logado lê todos os atendentes | Erro | tabela fornecedor_atendentes | Mesmo caso: nome, e-mail e telefone de pessoas físicas dos fornecedores | Dado pessoal (LGPD) | Antigo | Mesmos quatro papéis mais arquitetura se usar cotação. Risco médio: tela de cotação |
-| 3 | Qualquer usuário logado lê todos os insumos | Erro | tabela insumos | Qualquer papel, inclusive campo, lê o preço unitário de cada insumo direto do banco, mesmo com o valor escondido na tela | Valor financeiro (custo) | Antigo | Retirar a coluna de preço da leitura geral e servir preço só aos quatro papéis com valor (como já foi feito no estoque). Risco alto: orçamento, memorial e diário leem o catálogo |
-| 4 | Qualquer usuário logado lê todas as plantas | Erro | tabela plantas | Igual ao item 3: preço unitário das plantas visível para qualquer papel | Valor financeiro | Antigo | Mesma correção do item 3. Risco alto pelos mesmos motivos |
-| 5 | Leitura geral de movimentações de estoque | Erro | tabela estoque_movimentacoes | Qualquer logado vê quantidades e datas de entrada e saída. Preço e valor total já estão bloqueados (conferido) | Nenhum valor | Antigo; corte de valor já feito | Nenhuma além do que existe. Aceitável |
-| 6 | Leitura geral da configuração de aprovadores | Erro | tabela aprovadores_config | Qualquer logado vê quem aprova o quê. Não permite alterar | Nomes internos, sem dinheiro | Antigo | Restringir a gestor para cima. Risco baixo |
-| 7 | Leitura geral de dependências entre tarefas | Erro | tabela demanda_dependencias | Vê apenas ligações entre códigos de tarefas, sem o conteúdo delas (o conteúdo continua protegido) | Nenhum | Antigo | Ligar à mesma regra de quem vê a tarefa. Risco baixo |
-| 8 | Leitura geral das etapas de processo | Erro | tabela processo_etapas | Vê o passo a passo dos processos internos | Nenhum | Antigo | Aceitável (manual interno da empresa) |
-| 9 | Leitura geral do funil | Erro | tabela pipelines | Vê nomes dos funis | Nenhum | Antigo | Aceitável; apenas limpar regras duplicadas |
-| 10 | Leitura geral das etapas do funil | Erro | tabela pipelines_etapas | Vê nomes das colunas do funil | Nenhum | Antigo | Aceitável; limpar regras duplicadas |
-| 11 | Leitura geral dos tipos de proposta | Erro | tabela tipos_proposta | Vê a lista de tipos de proposta | Nenhum | Antigo | Aceitável |
-| 12 | Arquivos de projeto sem dono | Erro | pasta projeto-arquivos | Qualquer logado, inclusive campo, pode **ler e enviar** arquivos de qualquer projeto, mesmo dos que não está alocado (contratos, plantas, propostas). Apagar é só admin | Pode conter dado pessoal de cliente e valores de proposta | Antigo | Ler e enviar só para quem acessa o projeto (mesma regra de alocação da página). Risco médio: aba Arquivos e envio pelo diário |
-| 13 | cross-spawn (crítico) | Crítico | pacote do conector Claude | Só explorável rodando em Windows; o conector roda em Linux. Ninguém de fora consegue usar | Nenhum | Antigo | Atualizar para 7.1.0. Risco baixo; testar conector |
-| 14 | proxy-addr (crítico) | Crítico | pacote do conector Claude | Permitiria falsear o endereço de origem em um cenário de rede específico; não dá acesso a dados, pois o conector exige login | Nenhum | Antigo | Atualizar para 2.0.8. Risco baixo; testar conector |
+## R2 no servidor
+Toda soma, saldo e resumo sai só de funções que checam fin1_authorized(true) e devolvem vazio. Lista e exportação deixam de ler a tabela direto (hoje listCash faz select direto, 30 por página) e passam por caixa_lista.
 
-Nada disso nasceu na rodada do Caixa. As tabelas novas do Caixa (contas, categorias, movimentações, parcelas, comprovantes) não aparecem como erro. Observação à parte, nível aviso: quatro funções internas do Caixa (fin1_audit_movement, fin1_plan_parcela, fin1_sync_parcela, fin1_transfer_pair) estão chamáveis sem login pelo endereço do banco. São gatilhos e falham quando chamadas fora de uma gravação, então hoje não fazem estrago, mas a permissão deve ser retirada. Esse ponto **é da rodada do Caixa**.
+## (c) Riscos para os dados
+- Como as movimentações e parcelas estão vazias, os CHECK novos não barram nada hoje. Mesmo assim entram NOT VALID e são validados depois, para a importação do Conta Azul não falhar.
+- Estender audit_status_changes sem mexer nas 67 linhas atuais; colunas novas opcionais.
+- Corte de colunas em colaboradores pode quebrar Equipe e Escala se lerem com select amplo; mapear antes.
+- Gatilho de centro de custo não pode recusar o lançamento automático do estoque (vai com revisar).
+- Mesclar categoria é irreversível na prática: pedir confirmação.
 
-## Grupos
-
-**1. Corrigir já**
-- nº 12 arquivos de projeto: campo vê documentos de projetos que não são seus, contra a regra de alocação.
-- nº 3 e 4 preço de insumos e plantas: fura o corte de valor para papéis sem valor.
-- nº 1 e 2 contatos de fornecedores e atendentes: dado pessoal em LGPD aberto a todos.
-- Retirar a chamada sem login das quatro funções do Caixa (aviso, mas é nosso e é trivial, risco zero de tela).
-
-**2. Próxima rodada**
-- nº 6 aprovadores e nº 7 dependências de tarefas.
-- nº 13 e 14 pacotes do conector, junto com os demais pacotes de nível alto (xlsx, rotas, zod, ws, lodash), com teste do conector e da importação de planilha.
-
-**3. Falso positivo ou aceitável**
-- nº 5 estoque: valores já cortados; quantidades são operação de todos.
-- nº 8, 9, 10, 11: cadastros de referência sem dado pessoal nem valor; todo usuário precisa ler para a tela funcionar.
-
-## O que impede publicar com tranquilidade
-Os itens do grupo 1. Nenhum é invasão de fora, mas três furam regras fixas (alocação, corte de valor, LGPD). Cada correção vira uma rodada pequena, testada por papel (admin, administrativo, operador_campo) antes de publicar.
+## (d) Decisões suas
+1. Importados sem centro de custo: aceitar com revisar (spec) também na importação em massa do Conta Azul?
+2. Administrativo lê a auditoria do Caixa inteira ou só dos lançamentos, sem dados_pagamento?
+3. Saldo inicial das contas: administrativo pode cadastrar sem vê-lo depois?
+4. Lançar vários com possível duplicado: só avisa ou exige confirmação por linha?
+5. Parcelar: valor informado é o total (divide) ou o da parcela?
