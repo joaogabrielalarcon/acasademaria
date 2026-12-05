@@ -235,9 +235,12 @@ export type Database = {
       }
       audit_status_changes: {
         Row: {
+          acao: string | null
+          antes: Json | null
           changed_at: string
           changed_by: string | null
           changed_by_nome: string | null
+          depois: Json | null
           entity_id: string
           entity_table: string
           id: string
@@ -247,9 +250,12 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          acao?: string | null
+          antes?: Json | null
           changed_at?: string
           changed_by?: string | null
           changed_by_nome?: string | null
+          depois?: Json | null
           entity_id: string
           entity_table: string
           id?: string
@@ -258,9 +264,12 @@ export type Database = {
           status_novo?: string | null
         }
         Update: {
+          acao?: string | null
+          antes?: Json | null
           changed_at?: string
           changed_by?: string | null
           changed_by_nome?: string | null
+          depois?: Json | null
           entity_id?: string
           entity_table?: string
           id?: string
@@ -1751,6 +1760,104 @@ export type Database = {
             columns: ["colaborador_id"]
             isOneToOne: false
             referencedRelation: "colaboradores_basico"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dados_pagamento: {
+        Row: {
+          agencia: string | null
+          apelido: string | null
+          ativo: boolean
+          atualizado_por: string | null
+          banco: string | null
+          chave_pix: string | null
+          colaborador_id: string | null
+          confirmado: boolean
+          confirmado_em: string | null
+          confirmado_por: string | null
+          conta: string | null
+          created_at: string
+          criado_por: string | null
+          documento_titular: string | null
+          fornecedor_id: string | null
+          id: string
+          principal: boolean
+          tipo: string
+          tipo_chave: string | null
+          tipo_conta: string | null
+          titular: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          agencia?: string | null
+          apelido?: string | null
+          ativo?: boolean
+          atualizado_por?: string | null
+          banco?: string | null
+          chave_pix?: string | null
+          colaborador_id?: string | null
+          confirmado?: boolean
+          confirmado_em?: string | null
+          confirmado_por?: string | null
+          conta?: string | null
+          created_at?: string
+          criado_por?: string | null
+          documento_titular?: string | null
+          fornecedor_id?: string | null
+          id?: string
+          principal?: boolean
+          tipo: string
+          tipo_chave?: string | null
+          tipo_conta?: string | null
+          titular?: string | null
+          updated_at?: string
+        }
+        Update: {
+          agencia?: string | null
+          apelido?: string | null
+          ativo?: boolean
+          atualizado_por?: string | null
+          banco?: string | null
+          chave_pix?: string | null
+          colaborador_id?: string | null
+          confirmado?: boolean
+          confirmado_em?: string | null
+          confirmado_por?: string | null
+          conta?: string | null
+          created_at?: string
+          criado_por?: string | null
+          documento_titular?: string | null
+          fornecedor_id?: string | null
+          id?: string
+          principal?: boolean
+          tipo?: string
+          tipo_chave?: string | null
+          tipo_conta?: string | null
+          titular?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dados_pagamento_colaborador_id_fkey"
+            columns: ["colaborador_id"]
+            isOneToOne: false
+            referencedRelation: "colaboradores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dados_pagamento_colaborador_id_fkey"
+            columns: ["colaborador_id"]
+            isOneToOne: false
+            referencedRelation: "colaboradores_basico"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dados_pagamento_fornecedor_id_fkey"
+            columns: ["fornecedor_id"]
+            isOneToOne: false
+            referencedRelation: "fornecedores"
             referencedColumns: ["id"]
           },
         ]

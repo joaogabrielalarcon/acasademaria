@@ -176,6 +176,13 @@
       "when": 1796403926135,
       "tag": "0024_seg1_access_matrix",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796474585429,
+      "tag": "0025_caixa_v2_auditoria_e_dados_pagamento",
+      "breakpoints": true
     }
   ]
 }

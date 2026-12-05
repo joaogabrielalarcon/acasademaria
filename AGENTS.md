@@ -23,3 +23,5 @@
 - Catalog pickers (plants, supplies, suppliers) search on the server via buscar_* RPCs capped at 30 rows; never load the whole catalog when a screen opens.
 - Profile and access state are fetched once per session and invalidated on logout and password change; server-side checks (RLS, MCP requireAuth) remain the enforcement.
 - RLS policies wrap user-constant checks (has_role, has_any_role, is_manager_or_admin, auth.uid()) in (SELECT ...) so they run once per query; row-dependent calls stay per row.
+- Caixa audit trail reuses audit_status_changes (acao, antes, depois) fed by the single audit_row_changes trigger; payment keys are masked in it so history never leaks bank data.
+- dados_pagamento confirmation is enforced by the dados_pagamento_guard trigger: key changes reset confirmado and only fin1_authorized(true) roles confirm.
