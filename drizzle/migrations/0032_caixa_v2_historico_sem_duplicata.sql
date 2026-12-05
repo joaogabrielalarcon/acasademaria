@@ -1,0 +1,1 @@
+DROP TRIGGER IF EXISTS fin1_audit ON public.financeiro_movimentacoes;

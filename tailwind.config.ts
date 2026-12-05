@@ -73,6 +73,10 @@ export default {
         warn: "hsl(var(--warn))",
         attention: "hsl(var(--attention))",
         danger: "hsl(var(--danger))",
+        "ink-secondary": "hsl(var(--ink-secondary))",
+        "ink-field": "hsl(var(--ink-field))",
+        ambar: "hsl(var(--ambar))",
+        carmim: "hsl(var(--carmim))",
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",

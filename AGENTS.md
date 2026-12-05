@@ -30,3 +30,5 @@
 - Caixa V2 reads go through caixa_lista/caixa_detalhe/caixa_catalogos (SECURITY DEFINER, fin1_authorized); group sums are null unless fin1_authorized(true), so R2 holds server-side.
 - Payment destination copy is screen-only (caixa_copiar_pagamento); connector and Mafe strip payment keys from every Caixa V2 response.
 - colaboradores payroll fields (pagar_pela_conta_id, situacao_registro, data_registro) have no column grant; read/write via colaborador_financeiro*, and app selects use COLABORADOR_COLUMNS.
+- Caixa V2 screen reads only through src/services/caixa-v2.ts (caixa_lista with cursor via useInfiniteQuery, caixa_detalhe on expand, caixa_catalogos cached 10 min); row mutations are optimistic and invalidate only ["caixa", ...] keys.
+- Movement history comes only from audit_row_changes (fin1_audit trigger dropped); historicoUnico hides legacy duplicate status rows.

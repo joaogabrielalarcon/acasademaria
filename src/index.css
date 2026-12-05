@@ -80,6 +80,11 @@
     --attention-soft: 158 55 34;
     --danger: 8 58% 40%;
     --danger-soft: 163 53 42;
+    /* DESIGN.md v2.0 (Caixa V2) */
+    --ink-secondary: 24 7% 42%;           /* #736A64 texto secundário */
+    --ink-field: 24 8% 39%;               /* #6B625C secundário dentro de campo */
+    --ambar: 35 70% 34%;                  /* #92601A aviso não urgente, nunca dentro de campo */
+    --carmim: 351 76% 38%;                /* #A8172E perigo, vencido */
 
     /* Sidebar */
     --sidebar-background: 30 100% 97%;
