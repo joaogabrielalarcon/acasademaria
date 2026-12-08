@@ -56,6 +56,8 @@ function v2Read(consulta: string, input: Record<string, unknown>): RpcCall {
     case "catalogos": return { fn: "caixa_catalogos", args: {} };
     case "sugestoes": return { fn: "caixa_sugestoes", args: { p: input } };
     case "pendencias": return { fn: "caixa_pendencias", args: {} };
+    case "resumo": return { fn: "caixa_resumo", args: { p_mes: input.mes ?? null } };
+    case "base_folha": return { fn: "caixa_base_folha", args: { p_mes: input.mes ?? null } };
     default: return { fn: "caixa_parecidos", args: { p_tipo: input.tipo, p_nome: input.nome } };
   }
 }
@@ -75,8 +77,8 @@ function stripPaymentKeys(value: unknown): unknown {
 
 export const readV2Operation = defineOperation({
   name: "consultar_caixa", title: "Consultar Caixa",
-  description: "Consultas do Caixa V2: lista (aba pagar|receber|extrato, filtros, cursor; 50 por página; somas só para admin/diretor), detalhe, catalogos, sugestoes, pendencias (só admin/diretor) e parecidos (tipo fornecedor|cliente|projeto, nome). Nunca devolve chave Pix, conta ou linha digitável.",
-  inputSchema: { consulta: z.enum(["lista","detalhe","catalogos","sugestoes","pendencias","parecidos"]), dados: z.record(z.string(), z.unknown()).optional() },
+  description: "Consultas do Caixa V2: lista (aba pagar|receber|extrato, filtros, cursor; 50 por página; somas só para admin/diretor), detalhe, catalogos, sugestoes, pendencias (só admin/diretor), resumo (mes; contagens e itens para os papéis do Caixa, somas, saldos e resultado só admin/diretor), base_folha (mes; salários do mês anterior por colaborador) e parecidos (tipo fornecedor|cliente|projeto, nome). Nunca devolve chave Pix, conta ou linha digitável.",
+  inputSchema: { consulta: z.enum(["lista","detalhe","catalogos","sugestoes","pendencias","resumo","base_folha","parecidos"]), dados: z.record(z.string(), z.unknown()).optional() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ consulta, dados }, context) => {
     const denial = await requireAuth(context); if (denial) return denial;
@@ -90,9 +92,9 @@ export const readV2Operation = defineOperation({
 
 export const writeV2Operation = defineOperation({
   name: "operar_caixa_v2", title: "Operar Caixa V2",
-  description: "Lançar vários (lote), parcelar (divide o total, centavos na última), repetir todo mês até uma data, criar fornecedor, cliente ou projeto sem sair, aprovar ou mesclar categoria e confirmar dado de pagamento (só admin/diretor). Sem confirmado devolve a prévia (duplicados desmarcados, parecidos); gravar exige confirmação explícita da pessoa, nunca confirme por ela.",
+  description: "Lançar vários (lote), parcelar (divide o total, centavos na última), repetir todo mês até uma data, criar fornecedor, cliente ou projeto sem sair, aprovar ou mesclar categoria confirmar ou recusar dado de pagamento (só admin/diretor, recusa com motivo) e desfazer baixa (ids e motivo obrigatório; admin, diretor e administrativo). Sem confirmado devolve a prévia (duplicados desmarcados, parecidos); gravar exige confirmação explícita da pessoa, nunca confirme por ela.",
   inputSchema: {
-    acao: z.enum(["lote","parcelar","repetir","criar","decidir_categoria","confirmar_dado"]),
+    acao: z.enum(["lote","parcelar","repetir","criar","decidir_categoria","confirmar_dado","recusar_dado","desfazer_baixa"]),
     dados: z.record(z.string(), z.unknown()),
     confirmado: z.boolean().optional(),
   },
@@ -100,13 +102,15 @@ export const writeV2Operation = defineOperation({
   handler: async ({ acao, dados, confirmado }, context) => {
     const denial = await requireAuth(context); if (denial) return denial;
     const ok = Boolean(context.confirmed || confirmado);
-    if (!ok && (acao === "decidir_categoria" || acao === "confirmar_dado")) return failure("Mostre a decisão e obtenha confirmação humana explícita antes de gravar.");
+    if (!ok && ["decidir_categoria","confirmar_dado","recusar_dado","desfazer_baixa"].includes(acao)) return failure("Mostre a decisão e obtenha confirmação humana explícita antes de gravar.");
     const call: RpcCall =
       acao === "lote" ? { fn: "caixa_lote", args: { p_linhas: dados.linhas ?? [], p_confirmado: ok } }
       : acao === "parcelar" ? { fn: "caixa_parcelar", args: { p_dados: dados.lancamento ?? {}, p_modo: "parcelar", p_vezes: dados.vezes ?? null, p_ate: null, p_confirmado: ok } }
       : acao === "repetir" ? { fn: "caixa_parcelar", args: { p_dados: dados.lancamento ?? {}, p_modo: "repetir", p_vezes: null, p_ate: dados.ate ?? null, p_confirmado: ok } }
       : acao === "criar" ? { fn: "caixa_criar", args: { p_tipo: dados.tipo, p_dados: dados.dados ?? {}, p_confirmado: ok } }
       : acao === "decidir_categoria" ? { fn: "financeiro_categoria_decidir", args: { p_id: dados.id, p_acao: dados.decisao, p_destino: dados.destino_id ?? null } }
+      : acao === "recusar_dado" ? { fn: "caixa_recusar_dado", args: { p_id: dados.id, p_motivo: dados.motivo ?? null } }
+      : acao === "desfazer_baixa" ? { fn: "financeiro_operar", args: { p_acao: "desfazer_baixa", p_dados: {}, p_ids: dados.ids ?? [], p_motivo: dados.motivo ?? null, p_confirmado: ok } }
       : { fn: "caixa_confirmar_dado", args: { p_id: dados.id } };
     const response = await context.db.rpc(call.fn, call.args);
     if (response.error) return failure(response.error.message);

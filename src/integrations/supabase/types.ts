@@ -1798,7 +1798,10 @@ export type Database = {
           documento_titular: string | null
           fornecedor_id: string | null
           id: string
+          motivo_recusa: string | null
           principal: boolean
+          recusado_em: string | null
+          recusado_por: string | null
           tipo: string
           tipo_chave: string | null
           tipo_conta: string | null
@@ -1823,7 +1826,10 @@ export type Database = {
           documento_titular?: string | null
           fornecedor_id?: string | null
           id?: string
+          motivo_recusa?: string | null
           principal?: boolean
+          recusado_em?: string | null
+          recusado_por?: string | null
           tipo: string
           tipo_chave?: string | null
           tipo_conta?: string | null
@@ -1847,7 +1853,10 @@ export type Database = {
           documento_titular?: string | null
           fornecedor_id?: string | null
           id?: string
+          motivo_recusa?: string | null
           principal?: boolean
+          recusado_em?: string | null
+          recusado_por?: string | null
           tipo?: string
           tipo_chave?: string | null
           tipo_conta?: string | null
@@ -3013,14 +3022,17 @@ export type Database = {
           agencia: string | null
           ativo: boolean
           banco: string | null
+          chave_pix: string | null
           created_at: string
           data_saldo_inicial: string
+          documento_titular: string | null
           empresa: string | null
           id: string
           nome: string
           numero: string | null
           ordem: number
           saldo_inicial: number
+          tipo_chave: string | null
           titular: string
           updated_at: string
         }
@@ -3029,14 +3041,17 @@ export type Database = {
           agencia?: string | null
           ativo?: boolean
           banco?: string | null
+          chave_pix?: string | null
           created_at?: string
           data_saldo_inicial?: string
+          documento_titular?: string | null
           empresa?: string | null
           id?: string
           nome: string
           numero?: string | null
           ordem?: number
           saldo_inicial?: number
+          tipo_chave?: string | null
           titular: string
           updated_at?: string
         }
@@ -3044,14 +3059,17 @@ export type Database = {
           agencia?: string | null
           ativo?: boolean
           banco?: string | null
+          chave_pix?: string | null
           created_at?: string
           data_saldo_inicial?: string
+          documento_titular?: string | null
           empresa?: string | null
           id?: string
           nome?: string
           numero?: string | null
           ordem?: number
           saldo_inicial?: number
+          tipo_chave?: string | null
           titular?: string
           updated_at?: string
         }
@@ -3061,6 +3079,7 @@ export type Database = {
         Row: {
           area_id: string | null
           atualizado_por: string | null
+          baixa_origem_id: string | null
           categoria: string | null
           categoria_id: string | null
           cliente_id: string | null
@@ -3115,7 +3134,10 @@ export type Database = {
             documento_titular: string | null
             fornecedor_id: string | null
             id: string
+            motivo_recusa: string | null
             principal: boolean
+            recusado_em: string | null
+            recusado_por: string | null
             tipo: string
             tipo_chave: string | null
             tipo_conta: string | null
@@ -3127,6 +3149,7 @@ export type Database = {
         Insert: {
           area_id?: string | null
           atualizado_por?: string | null
+          baixa_origem_id?: string | null
           categoria?: string | null
           categoria_id?: string | null
           cliente_id?: string | null
@@ -3168,6 +3191,7 @@ export type Database = {
         Update: {
           area_id?: string | null
           atualizado_por?: string | null
+          baixa_origem_id?: string | null
           categoria?: string | null
           categoria_id?: string | null
           cliente_id?: string | null
@@ -3212,6 +3236,13 @@ export type Database = {
             columns: ["area_id"]
             isOneToOne: false
             referencedRelation: "areas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_movimentacoes_baixa_origem_id_fkey"
+            columns: ["baixa_origem_id"]
+            isOneToOne: false
+            referencedRelation: "financeiro_movimentacoes"
             referencedColumns: ["id"]
           },
           {
@@ -7235,6 +7266,7 @@ export type Database = {
           unidade: string
         }[]
       }
+      caixa_base_folha: { Args: { p_mes: string }; Returns: Json }
       caixa_catalogos: { Args: Record<PropertyKey, never>; Returns: Json }
       caixa_confirmar_dado: { Args: { p_id: string }; Returns: undefined }
       caixa_copiar_pagamento: { Args: { p_id: string }; Returns: Json }
@@ -7271,6 +7303,11 @@ export type Database = {
         Returns: Json
       }
       caixa_pendencias: { Args: Record<PropertyKey, never>; Returns: Json }
+      caixa_recusar_dado: {
+        Args: { p_id: string; p_motivo: string }
+        Returns: undefined
+      }
+      caixa_resumo: { Args: { p_mes?: string }; Returns: Json }
       caixa_sugestoes: { Args: { p: Json }; Returns: Json }
       can_access_avaliacao: {
         Args: { p_colaborador_id: string; p_user_id: string }
@@ -7373,7 +7410,10 @@ export type Database = {
           documento_titular: string | null
           fornecedor_id: string | null
           id: string
+          motivo_recusa: string | null
           principal: boolean
+          recusado_em: string | null
+          recusado_por: string | null
           tipo: string
           tipo_chave: string | null
           tipo_conta: string | null

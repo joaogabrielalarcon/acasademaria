@@ -32,3 +32,7 @@
 - colaboradores payroll fields (pagar_pela_conta_id, situacao_registro, data_registro) have no column grant; read/write via colaborador_financeiro*, and app selects use COLABORADOR_COLUMNS.
 - Caixa V2 screen reads only through src/services/caixa-v2.ts (caixa_lista with cursor via useInfiniteQuery, caixa_detalhe on expand, caixa_catalogos cached 10 min); row mutations are optimistic and invalidate only ["caixa", ...] keys.
 - Movement history comes only from audit_row_changes (fin1_audit trigger dropped); historicoUnico hides legacy duplicate status rows.
+- Partial-payment remainders point to their original via baixa_origem_id; desfazer_baixa in financeiro_operar uses it to merge or refuse, never description matching.
+- Rejected payment data (recusado_em set) is terminal: dados_pagamento_guard blocks any later update, so a new key always needs a new unconfirmed record.
+- Caixa Resumo reads only caixa_resumo; totals fields are null server-side unless fin1_authorized(true), line values follow the list rule.
+- Scheduled maintenance functions allow auth.uid() IS NULL only when session_user is postgres/supabase_admin and have EXECUTE revoked from anon/authenticated.

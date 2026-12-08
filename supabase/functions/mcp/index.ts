@@ -904,6 +904,10 @@ function v2Read(consulta, input) {
       return { fn: "caixa_sugestoes", args: { p: input } };
     case "pendencias":
       return { fn: "caixa_pendencias", args: {} };
+    case "resumo":
+      return { fn: "caixa_resumo", args: { p_mes: input.mes ?? null } };
+    case "base_folha":
+      return { fn: "caixa_base_folha", args: { p_mes: input.mes ?? null } };
     default:
       return { fn: "caixa_parecidos", args: { p_tipo: input.tipo, p_nome: input.nome } };
   }
@@ -923,8 +927,8 @@ function stripPaymentKeys(value) {
 var readV2Operation = defineOperation({
   name: "consultar_caixa",
   title: "Consultar Caixa",
-  description: "Consultas do Caixa V2: lista (aba pagar|receber|extrato, filtros, cursor; 50 por p\xE1gina; somas s\xF3 para admin/diretor), detalhe, catalogos, sugestoes, pendencias (s\xF3 admin/diretor) e parecidos (tipo fornecedor|cliente|projeto, nome). Nunca devolve chave Pix, conta ou linha digit\xE1vel.",
-  inputSchema: { consulta: z8.enum(["lista", "detalhe", "catalogos", "sugestoes", "pendencias", "parecidos"]), dados: z8.record(z8.string(), z8.unknown()).optional() },
+  description: "Consultas do Caixa V2: lista (aba pagar|receber|extrato, filtros, cursor; 50 por p\xE1gina; somas s\xF3 para admin/diretor), detalhe, catalogos, sugestoes, pendencias (s\xF3 admin/diretor), resumo (mes; contagens e itens para os pap\xE9is do Caixa, somas, saldos e resultado s\xF3 admin/diretor), base_folha (mes; sal\xE1rios do m\xEAs anterior por colaborador) e parecidos (tipo fornecedor|cliente|projeto, nome). Nunca devolve chave Pix, conta ou linha digit\xE1vel.",
+  inputSchema: { consulta: z8.enum(["lista", "detalhe", "catalogos", "sugestoes", "pendencias", "resumo", "base_folha", "parecidos"]), dados: z8.record(z8.string(), z8.unknown()).optional() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ consulta, dados }, context) => {
     const denial = await requireAuth2(context);
@@ -939,9 +943,9 @@ var readV2Operation = defineOperation({
 var writeV2Operation = defineOperation({
   name: "operar_caixa_v2",
   title: "Operar Caixa V2",
-  description: "Lan\xE7ar v\xE1rios (lote), parcelar (divide o total, centavos na \xFAltima), repetir todo m\xEAs at\xE9 uma data, criar fornecedor, cliente ou projeto sem sair, aprovar ou mesclar categoria e confirmar dado de pagamento (s\xF3 admin/diretor). Sem confirmado devolve a pr\xE9via (duplicados desmarcados, parecidos); gravar exige confirma\xE7\xE3o expl\xEDcita da pessoa, nunca confirme por ela.",
+  description: "Lan\xE7ar v\xE1rios (lote), parcelar (divide o total, centavos na \xFAltima), repetir todo m\xEAs at\xE9 uma data, criar fornecedor, cliente ou projeto sem sair, aprovar ou mesclar categoria confirmar ou recusar dado de pagamento (s\xF3 admin/diretor, recusa com motivo) e desfazer baixa (ids e motivo obrigat\xF3rio; admin, diretor e administrativo). Sem confirmado devolve a pr\xE9via (duplicados desmarcados, parecidos); gravar exige confirma\xE7\xE3o expl\xEDcita da pessoa, nunca confirme por ela.",
   inputSchema: {
-    acao: z8.enum(["lote", "parcelar", "repetir", "criar", "decidir_categoria", "confirmar_dado"]),
+    acao: z8.enum(["lote", "parcelar", "repetir", "criar", "decidir_categoria", "confirmar_dado", "recusar_dado", "desfazer_baixa"]),
     dados: z8.record(z8.string(), z8.unknown()),
     confirmado: z8.boolean().optional()
   },
@@ -950,8 +954,8 @@ var writeV2Operation = defineOperation({
     const denial = await requireAuth2(context);
     if (denial) return denial;
     const ok = Boolean(context.confirmed || confirmado);
-    if (!ok && (acao === "decidir_categoria" || acao === "confirmar_dado")) return failure("Mostre a decis\xE3o e obtenha confirma\xE7\xE3o humana expl\xEDcita antes de gravar.");
-    const call = acao === "lote" ? { fn: "caixa_lote", args: { p_linhas: dados.linhas ?? [], p_confirmado: ok } } : acao === "parcelar" ? { fn: "caixa_parcelar", args: { p_dados: dados.lancamento ?? {}, p_modo: "parcelar", p_vezes: dados.vezes ?? null, p_ate: null, p_confirmado: ok } } : acao === "repetir" ? { fn: "caixa_parcelar", args: { p_dados: dados.lancamento ?? {}, p_modo: "repetir", p_vezes: null, p_ate: dados.ate ?? null, p_confirmado: ok } } : acao === "criar" ? { fn: "caixa_criar", args: { p_tipo: dados.tipo, p_dados: dados.dados ?? {}, p_confirmado: ok } } : acao === "decidir_categoria" ? { fn: "financeiro_categoria_decidir", args: { p_id: dados.id, p_acao: dados.decisao, p_destino: dados.destino_id ?? null } } : { fn: "caixa_confirmar_dado", args: { p_id: dados.id } };
+    if (!ok && ["decidir_categoria", "confirmar_dado", "recusar_dado", "desfazer_baixa"].includes(acao)) return failure("Mostre a decis\xE3o e obtenha confirma\xE7\xE3o humana expl\xEDcita antes de gravar.");
+    const call = acao === "lote" ? { fn: "caixa_lote", args: { p_linhas: dados.linhas ?? [], p_confirmado: ok } } : acao === "parcelar" ? { fn: "caixa_parcelar", args: { p_dados: dados.lancamento ?? {}, p_modo: "parcelar", p_vezes: dados.vezes ?? null, p_ate: null, p_confirmado: ok } } : acao === "repetir" ? { fn: "caixa_parcelar", args: { p_dados: dados.lancamento ?? {}, p_modo: "repetir", p_vezes: null, p_ate: dados.ate ?? null, p_confirmado: ok } } : acao === "criar" ? { fn: "caixa_criar", args: { p_tipo: dados.tipo, p_dados: dados.dados ?? {}, p_confirmado: ok } } : acao === "decidir_categoria" ? { fn: "financeiro_categoria_decidir", args: { p_id: dados.id, p_acao: dados.decisao, p_destino: dados.destino_id ?? null } } : acao === "recusar_dado" ? { fn: "caixa_recusar_dado", args: { p_id: dados.id, p_motivo: dados.motivo ?? null } } : acao === "desfazer_baixa" ? { fn: "financeiro_operar", args: { p_acao: "desfazer_baixa", p_dados: {}, p_ids: dados.ids ?? [], p_motivo: dados.motivo ?? null, p_confirmado: ok } } : { fn: "caixa_confirmar_dado", args: { p_id: dados.id } };
     const response = await context.db.rpc(call.fn, call.args);
     if (response.error) return failure(response.error.message);
     const result = jsonValue({ confirmado: ok, resultado: stripPaymentKeys(response.data) });

@@ -232,6 +232,13 @@
       "when": 1796478389094,
       "tag": "0032_caixa_v2_historico_sem_duplicata",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796761996808,
+      "tag": "0033_caixa_v2_banco_complementar",
+      "breakpoints": true
     }
   ]
 }

@@ -9,3 +9,13 @@
 - [x] 8. Índices e busca
 - [x] 9. Conector e Mafe (conector novo entra na publicação)
 - [ ] Telas: Meu Dia (pendências), Caixa 2a/2b
+
+# Caixa V2 · banco complementar
+- [x] Contas com chave Pix e documento (edição só admin e diretor)
+- [x] Desfazer baixa (junta restante, recusa se restante pago, transferência pelo par)
+- [x] Extrato com cancelados por filtro, sem soma
+- [x] caixa_resumo com totais cortados no servidor
+- [x] Recusar dado de pagamento (definitivo)
+- [x] Base da folha do mês anterior
+- [x] Rotina diária de clientes inativos sem usuário
+- [ ] Telas Leva 2 (próxima rodada)
