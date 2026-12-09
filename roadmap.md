@@ -19,3 +19,7 @@
 - [x] Base da folha do mês anterior
 - [x] Rotina diária de clientes inativos sem usuário
 - [ ] Telas Leva 2 (próxima rodada)
+
+- [x] Caixa V2 estrutura e resumo (abas, Resumo, filtros, Extrato por dia)
+- [ ] Tela de Aprovações (o botão Revisar do Resumo hoje só avisa)
+- [ ] Desfazer baixa na linha aberta do Extrato

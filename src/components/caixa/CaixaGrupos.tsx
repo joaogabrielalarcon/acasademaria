@@ -9,13 +9,7 @@ import { CAIXA_GRID, CaixaLinhaItem, type CaixaLinhaAcoes } from "./CaixaLinhaIt
 type Coluna = "data" | "favorecido" | "centro" | "conta" | "valor";
 export interface Ordem { col: Coluna; dir: 1 | -1 }
 
-const TITULOS: Record<CaixaGrupo, string> = { vencidos: "Vencidos", hoje: "Hoje", proximos_7: "Próximos 7 dias", depois: "Depois", realizados: "Realizados" };
-
-function ordenar(rows: CaixaLinha[], o: Ordem | null, aba: CaixaAba) {
-  if (!o) return rows;
-  const key = (r: CaixaLinha): string | number => o.col === "valor" ? (r.tipo === "saida" ? -r.valor : r.valor) : o.col === "favorecido" ? (r.favorecido ?? r.descricao).toLowerCase() : o.col === "centro" ? (r.centro_custo ?? "").toLowerCase() : o.col === "conta" ? (r.conta ?? "").toLowerCase() : ((aba === "extrato" ? r.data_pagamento : r.data_vencimento) ?? "");
-  return [...rows].sort((a, b) => (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0) * o.dir);
-}
+const TITULOS: Record<CaixaGrupo, string> = { vencidos: "Vencidos", hoje: "Hoje", proximos_7: "Próximos 7 dias", depois: "Depois", realizados: "Realizados", cancelados: "Cancelados" };
 
 export function CaixaCabecalho({ aba, ordem, onOrdem }: { aba: CaixaAba; ordem: Ordem | null; onOrdem: (o: Ordem) => void }) {
   const th = (col: Coluna, rotulo: string, right = false) => (
@@ -25,8 +19,8 @@ export function CaixaCabecalho({ aba, ordem, onOrdem }: { aba: CaixaAba; ordem: 
   );
   return (
     <div className={cn("hidden items-center gap-x-3 px-3 pb-2 md:grid", CAIXA_GRID)}>
-      <span />{th("data", aba === "extrato" ? "Pagamento" : "Vencimento")}{th("favorecido", "Favorecido")}{th("centro", "Centro de custo")}{th("conta", "Pagar pela")}{th("valor", "Valor", true)}
-      <span className="type-label">{aba === "extrato" ? "" : "Copiar"}</span><span /><span /><span />
+      <span />{th("data", aba === "extrato" ? "Pagamento" : "Vencimento")}{th("favorecido", "Favorecido")}{th("centro", "Projeto ou área")}{th("conta", aba === "receber" ? "Receber na conta" : "Pagar pela")}{th("valor", "Valor", true)}
+      <span className="type-label">{aba === "extrato" ? "" : aba === "receber" ? "Cobrança" : "Copiar"}</span><span /><span /><span />
     </div>
   );
 }
@@ -41,7 +35,7 @@ function Secao({ grupo, linhas, resumo, totais, ...rest }: Omit<GrupoProps, "lin
   const [aberta, setAberta] = useState<string | null>(null);
   const reduce = useReducedMotion();
   const n = resumo?.contagem ?? linhas.length;
-  const rows = ordenar(linhas, rest.ordem, rest.aba);
+  const rows = linhas;
   if (n === 0) return null;
   return (
     <section className="space-y-1">
@@ -76,9 +70,6 @@ export function CaixaGrupos(props: GrupoProps) {
   const por = useMemo(() => { const m = new Map<CaixaGrupo, CaixaLinha[]>(); for (const l of linhas) m.set(l.grupo, [...(m.get(l.grupo) ?? []), l]); return m; }, [linhas]);
   const r = (g: CaixaGrupo) => resumo.find((x) => x.grupo === g);
   const sec = (g: CaixaGrupo) => <Secao {...props} key={g} grupo={g} linhas={por.get(g) ?? []} resumo={r(g)} totais={totais} />;
-  if (aba === "extrato") {
-    return <div className="rounded-lg bg-card py-3 shadow-e2"><CaixaCabecalho aba={aba} ordem={props.ordem} onOrdem={props.onOrdem} />{linhas.length ? sec("realizados") : <Vazio titulo="Nada pago neste mês ainda." texto="Quando uma baixa for registrada, ela aparece aqui." />}</div>;
-  }
   const exigeN = (r("vencidos")?.contagem ?? 0) + (r("hoje")?.contagem ?? 0);
   const proxN = (r("proximos_7")?.contagem ?? 0) + (r("depois")?.contagem ?? 0);
   return (

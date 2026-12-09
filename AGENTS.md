@@ -38,3 +38,5 @@
 - Scheduled maintenance functions allow auth.uid() IS NULL only when session_user is postgres/supabase_admin and have EXECUTE revoked from anon/authenticated.
 - Reusable create-without-leaving pieces live in src/components/blocks (painel-empilhado, busca-com-criar, campo-assistente); Caixa-only pieces in src/components/caixa; their pure rules in src/lib/caixa-pecas.ts and assistente-preenchimento.ts, so every screen shares one behaviour.
 - Assistant undo restores only fields the assistant filled and the person has not edited since, so hand corrections are never lost.
+- caixa_lista sorts each section on the server with a (grupo, key, id) cursor; the screen sends ordem in filters and never sorts loaded rows, so pagination stays stable with ties.
+- Caixa tab, month, filters and sort live in the URL; the shared caixa_resumo query (["caixa","resumo",month]) feeds the day sentence, tab counters and balance strip, so the page makes one summary call.

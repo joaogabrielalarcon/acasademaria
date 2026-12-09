@@ -1,54 +1,62 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
-import { ArrowRightLeft, ChevronLeft, ChevronRight, Download, Eye, EyeOff, Layers, MoreHorizontal, Plus, Search, SlidersHorizontal, Upload, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, MoreHorizontal, Plus, Search, Upload, X } from "lucide-react";
 import { useAuth, useUserRoles } from "@/hooks/useAuth";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Chip } from "@/components/primitives/Chip";
 import { CashForm } from "@/components/financeiro/cash-form";
 import { CashImport } from "@/components/financeiro/cash-import";
-import { CaixaGrupos, Vazio, type Ordem } from "@/components/caixa/CaixaGrupos";
+import { CaixaGrupos, type Ordem } from "@/components/caixa/CaixaGrupos";
 import { CaixaBaixaDialog, type CaixaBaixaDados } from "@/components/caixa/CaixaBaixaDialog";
 import type { CaixaLinhaAcoes } from "@/components/caixa/CaixaLinhaItem";
-import { caixaCatalogos, caixaDetalhe, caixaLista, type CaixaAba, type CaixaFiltros, type CaixaLinha, type CaixaPagina } from "@/services/caixa-v2";
-import { cashBalances, cashSummary, exportCash, operateCash, type CashRow } from "@/services/caixa";
+import { CaixaSaldos } from "@/components/caixa/caixa-saldos";
+import { CaixaFiltrosPainel } from "@/components/caixa/caixa-filtros";
+import { CaixaErro, CaixaPrimeiroUso, CaixaSemPermissao, CaixaSemResultado } from "@/components/caixa/caixa-estados";
+import type { DestinoResumo } from "@/components/caixa/caixa-resumo";
+import { caixaCatalogos, caixaDetalhe, caixaLista, caixaResumo, type CaixaAba, type CaixaCriterioData, type CaixaFiltros, type CaixaLinha, type CaixaOrdemCampo, type CaixaPagina, type CaixaResumo } from "@/services/caixa-v2";
+import { exportCash, operateCash, type CashRow } from "@/services/caixa";
 import { uploadFinancialReceipt } from "@/services/financeiro-comprovantes";
-import { brl, hojeSP, plural } from "@/lib/caixa-format";
+import { hojeSP, plural } from "@/lib/caixa-format";
 import { canOperateFinance, canViewFinancialTotals } from "../../supabase/functions/_shared/operations/financeiro-policy";
 import { toast } from "sonner";
+
+const CaixaResumoAba = lazy(() => import("@/components/caixa/caixa-resumo").then((m) => ({ default: m.CaixaResumoAba })));
+const CaixaExtrato = lazy(() => import("@/components/caixa/caixa-extrato").then((m) => ({ default: m.CaixaExtrato })));
 
 type Aba = CaixaAba | "resumo";
 type Lista = InfiniteData<CaixaPagina, CaixaPagina["cursor"]>;
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const N = ({ children }: { children: React.ReactNode }) => <span className="font-sans tabular-nums">{children}</span>;
+const ABAS: Array<[Aba, string]> = [["resumo", "Resumo"], ["pagar", "A pagar"], ["receber", "A receber"], ["extrato", "Extrato"]];
+const CHAVES_FILTRO = ["q", "conta", "categoria", "area", "projeto", "revisar", "sem_conta", "sem_dado", "criterio", "grupo"] as const;
 
 function addMes(mes: string, d: number) { const [y, m] = mes.split("-").map(Number); const t = new Date(Date.UTC(y, m - 1 + d, 1)); return t.toISOString().slice(0, 7); }
 
-function Frase({ aba, grupos }: { aba: CaixaAba; grupos: CaixaPagina["grupos"] }) {
-  const c = (g: string) => grupos.find((x) => x.grupo === g)?.contagem ?? 0;
-  const venc = c("vencidos"), hoje = c("hoje"), sem = c("proximos_7");
-  const coisa = aba === "pagar" ? ["conta", "contas"] : ["recebimento", "recebimentos"];
-  if (aba === "extrato") { const n = c("realizados"); return <><p className="font-display text-2xl leading-snug md:text-[28px]">{n ? <><N>{n}</N> {plural(n, "movimento realizado", "movimentos realizados")} neste mês.</> : "Nenhum movimento realizado neste mês."}</p><p className="text-sm text-ink-secondary">Tudo o que foi pago ou recebido, do mais recente ao mais antigo.</p></>; }
+/** Sentence of the day: counts only, never values. */
+function Frase({ r }: { r: CaixaResumo | null | undefined }) {
+  if (!r) return <Skeleton className="h-9 w-2/3" />;
+  const vp = r.filas.pagar.vencidos, hp = r.filas.pagar.hoje, vr = r.filas.receber.vencidos, hr = r.filas.receber.hoje;
+  const sem = r.filas.pagar.proximos_7 + r.filas.receber.proximos_7;
   const partes: React.ReactNode[] = [];
-  if (venc) partes.push(<span key="v"><N>{venc}</N> {plural(venc, `${coisa[0]} vencida`, `${coisa[1]} vencidas`).replace("recebimento vencida", "recebimento vencido").replace("recebimentos vencidas", "recebimentos vencidos")}</span>);
-  if (hoje) partes.push(<span key="h">{venc ? "" : ""}<N>{hoje}</N> {plural(hoje, "vence hoje", "vencem hoje")}</span>);
+  if (vp) partes.push(<span key="vp"><N>{vp}</N> {plural(vp, "conta vencida", "contas vencidas")}</span>);
+  if (hp) partes.push(<span key="hp"><N>{hp}</N> {plural(hp, "conta vence hoje", "contas vencem hoje")}</span>);
+  if (vr + hr) partes.push(<span key="r"><N>{vr + hr}</N> {plural(vr + hr, "recebimento para cobrar", "recebimentos para cobrar")}</span>);
   return (
     <>
       <p className="font-display text-2xl leading-snug md:text-[28px]">
-        {partes.length ? <>{partes.reduce<React.ReactNode[]>((acc, p, i) => (i ? [...acc, " e ", p] : [p]), [])}. {sem ? <>Mais <N>{sem}</N> nos próximos 7 dias.</> : "O resto da semana está em dia."}</> : sem ? <>Nada vencido. <N>{sem}</N> {plural(sem, "vence", "vencem")} nos próximos 7 dias.</> : "Nada vencido e nada para esta semana."}
+        {partes.length ? <>{partes.reduce<React.ReactNode[]>((acc, p, i) => (i ? [...acc, i === partes.length - 1 ? " e " : ", ", p] : [p]), [])}. {sem ? <>Mais <N>{sem}</N> nos próximos 7 dias.</> : "O resto da semana está em dia."}</> : sem ? <>Nada vencido. <N>{sem}</N> {plural(sem, "vence", "vencem")} nos próximos 7 dias.</> : "Nada vencido e nada para esta semana."}
       </p>
-      <p className="text-sm text-ink-secondary">{aba === "pagar" ? "Comece pelo que exige você agora; o resto pode esperar." : "Cobre primeiro o que já venceu."}</p>
+      <p className="text-sm text-ink-secondary">Comece pelo que exige você agora; o resto pode esperar.</p>
     </>
   );
 }
@@ -57,37 +65,46 @@ export default function Caixa() {
   const { user } = useAuth(); const roles = useUserRoles(user?.id); const nomes = roles.data?.map((r) => r.role) ?? [];
   const totais = canViewFinancialTotals(nomes), permitido = canOperateFinance(nomes), admin = nomes.includes("admin");
   const qc = useQueryClient(); const [sp, setSp] = useSearchParams(); const hoje = hojeSP();
-  const aba = ((sp.get("aba") as Aba) || "pagar"); const mes = sp.get("mes") || hoje.slice(0, 7);
+  const aba = ((sp.get("aba") as Aba) || "resumo"); const mes = sp.get("mes") || hoje.slice(0, 7);
   const setParam = useCallback((k: string, v: string | null) => setSp((p) => { const n = new URLSearchParams(p); if (v) n.set(k, v); else n.delete(k); return n; }, { replace: true }), [setSp]);
   const [busca, setBusca] = useState(sp.get("q") ?? "");
   useEffect(() => { const t = setTimeout(() => setParam("q", busca.trim() || null), 250); return () => clearTimeout(t); }, [busca, setParam]);
-  const filtros: CaixaFiltros = useMemo(() => ({ busca: sp.get("q") || undefined, conta_id: sp.get("conta") || undefined, categoria_id: sp.get("categoria") || undefined, area_id: sp.get("area") || undefined, projeto_id: sp.get("projeto") || undefined, revisar: sp.get("revisar") === "1" || undefined }), [sp]);
-  const filtrosAba = useCallback((a: CaixaAba): CaixaFiltros => ({ ...filtros, mes: a === "extrato" ? `${mes}-01` : undefined }), [filtros, mes]);
+  const ordemParam = sp.get("ordem"); const ordem: Ordem | null = ordemParam ? { col: ordemParam.split(":")[0] as Ordem["col"], dir: ordemParam.endsWith(":desc") ? -1 : 1 } : null;
+  const filtros: CaixaFiltros = useMemo(() => ({
+    busca: sp.get("q") || undefined, conta_id: sp.get("conta") || undefined, categoria_id: sp.get("categoria") || undefined, area_id: sp.get("area") || undefined,
+    projeto_id: sp.get("projeto") || undefined, revisar: sp.get("revisar") === "1" || undefined, sem_conta: sp.get("sem_conta") === "1" || undefined, sem_dado: sp.get("sem_dado") === "1" || undefined,
+  }), [sp]);
   const listaAba: CaixaAba = aba === "resumo" ? "pagar" : aba;
+  const filtrosLista: CaixaFiltros = useMemo(() => listaAba === "extrato"
+    ? { ...filtros, sem_conta: undefined, sem_dado: undefined, mes: `${mes}-01`, criterio_data: (sp.get("criterio") as CaixaCriterioData) || undefined, incluir_cancelados: sp.get("cancelados") === "1" || undefined }
+    : { ...filtros, ...(sp.get("grupo") ? { grupo: sp.get("grupo") } : {}), ordem: ordem ? { campo: (ordem.col === "data" ? "data" : ordem.col) as CaixaOrdemCampo, dir: ordem.dir === 1 ? "asc" : "desc" } : undefined } as CaixaFiltros,
+  [filtros, listaAba, mes, sp, ordemParam]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const catalogos = useQuery({ queryKey: ["caixa", "catalogos"], queryFn: caixaCatalogos, staleTime: 600_000, enabled: permitido });
   const contasAtivas = useMemo(() => (catalogos.data?.contas ?? []).filter((c) => c.ativo), [catalogos.data]);
+  const resumoMes = aba === "resumo" ? mes : hoje.slice(0, 7);
+  const resumo = useQuery({ queryKey: ["caixa", "resumo", resumoMes], queryFn: () => caixaResumo(`${resumoMes}-01`), enabled: permitido, placeholderData: keepPreviousData, staleTime: 30_000 });
   const lista = useInfiniteQuery({
-    queryKey: ["caixa", "lista", listaAba, filtrosAba(listaAba)], initialPageParam: null as CaixaPagina["cursor"],
-    queryFn: ({ pageParam }) => caixaLista(listaAba, filtrosAba(listaAba), pageParam), getNextPageParam: (p) => p.cursor,
+    queryKey: ["caixa", "lista", listaAba, filtrosLista], initialPageParam: null as CaixaPagina["cursor"],
+    queryFn: ({ pageParam }) => caixaLista(listaAba, filtrosLista, pageParam), getNextPageParam: (p) => p.cursor,
     placeholderData: keepPreviousData, enabled: permitido && aba !== "resumo",
   });
   const linhas = useMemo(() => lista.data?.pages.flatMap((p) => p.linhas) ?? [], [lista.data]);
+  const saldosDia = useMemo(() => Object.assign({}, ...(lista.data?.pages.map((p) => p.saldos_dia ?? {}) ?? [])), [lista.data]);
   const grupos = lista.data?.pages[0]?.grupos ?? [];
   const totaisVisiveis = totais && (lista.data?.pages[0]?.totais_visiveis ?? false);
-  const contador = (a: CaixaAba) => { const d = qc.getQueryData<Lista>(["caixa", "lista", a, filtrosAba(a)]); return d?.pages[0]?.grupos.reduce((s, g) => s + g.contagem, 0); };
+  const contador = (a: Aba) => { const f = resumo.data?.filas; if (!f) return undefined; return a === "pagar" ? f.pagar.vencidos + f.pagar.hoje : a === "receber" ? f.receber.vencidos + f.receber.hoje : undefined; };
 
   const [ocultar, setOcultar] = useState(() => localStorage.getItem("caixa:ocultar") === "1");
-  const saldos = useQuery({ queryKey: ["caixa", "saldos", hoje], queryFn: () => cashBalances(hoje), enabled: permitido && totais });
-  const resumo = useQuery({ queryKey: ["caixa", "resumo", mes, filtros], queryFn: () => cashSummary({ month: mes, basis: "competencia", account: filtros.conta_id, category: filtros.categoria_id, area: filtros.area_id, project: filtros.projeto_id }), enabled: permitido && totais && aba === "resumo" });
+  const alternarOcultar = () => { const v = !ocultar; setOcultar(v); localStorage.setItem("caixa:ocultar", v ? "1" : "0"); };
 
-  const [sel, setSel] = useState<Set<string>>(new Set()); const [ordem, setOrdem] = useState<Ordem | null>(null);
-  useEffect(() => { setSel(new Set()); }, [aba, filtros, mes]);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  useEffect(() => { setSel(new Set()); }, [aba, filtrosLista]);
   const [form, setForm] = useState<{ mode: "create" | "edit" | "duplicate" | "transfer"; row?: CashRow } | null>(null);
   const [importar, setImportar] = useState(false); const [pagar, setPagar] = useState<CaixaLinha[]>([]); const [cancelar, setCancelar] = useState<CaixaLinha[]>([]); const [motivo, setMotivo] = useState("");
   const anexoRef = useRef<HTMLInputElement>(null); const [anexoAlvo, setAnexoAlvo] = useState<CaixaLinha | null>(null);
 
-  const invalidar = useCallback(() => { void qc.invalidateQueries({ queryKey: ["caixa", "lista"] }); void qc.invalidateQueries({ queryKey: ["caixa", "detalhe"] }); if (totais) void qc.invalidateQueries({ queryKey: ["caixa", "saldos"] }); }, [qc, totais]);
+  const invalidar = useCallback(() => { void qc.invalidateQueries({ queryKey: ["caixa", "lista"] }); void qc.invalidateQueries({ queryKey: ["caixa", "detalhe"] }); void qc.invalidateQueries({ queryKey: ["caixa", "resumo"] }); }, [qc]);
   /** Optimistic: drop rows from every cached list, restore on failure. */
   const otimista = useCallback(async (ids: string[], tarefa: () => Promise<unknown>, ok: string, alterar?: (l: CaixaLinha) => CaixaLinha) => {
     const snap = qc.getQueriesData<Lista>({ queryKey: ["caixa", "lista"] });
@@ -121,16 +138,32 @@ export default function Caixa() {
     }, rows.length > 1 ? `Baixa registrada em ${rows.length} lançamentos.` : "Baixa registrada.");
   };
 
-  const empresas = useMemoEmpresas(saldos.data, catalogos.data?.contas);
+
+  const abrirDestino = (d: DestinoResumo) => setSp(() => {
+    const n = new URLSearchParams(); n.set("aba", d.aba);
+    if (d.aba === "extrato") n.set("mes", mes); if (d.filtro) n.set(d.filtro, "1"); if (d.grupo) n.set("grupo", d.grupo); return n;
+  });
+  const limparFiltros = () => { setBusca(""); setSp((p) => { const n = new URLSearchParams(p); for (const k of CHAVES_FILTRO) n.delete(k); n.delete("cancelados"); return n; }, { replace: true }); };
+
   if (roles.isLoading) return <AppLayout><div className="space-y-4 py-6"><Skeleton className="h-10 w-48" /><Skeleton className="h-64 w-full" /></div></AppLayout>;
-  if (!permitido) return <AppLayout><div className="py-6"><h1 className="font-display text-4xl">Caixa</h1><p role="alert" className="mt-2 text-ink-secondary">Este acesso não inclui o financeiro. Fale com a administração se precisar.</p></div></AppLayout>;
+  if (!permitido) return <AppLayout><main className="py-6"><h1 className="font-display text-4xl">Caixa</h1><CaixaSemPermissao /></main></AppLayout>;
 
   const [y, m] = mes.split("-").map(Number);
+  const nomeDe = (k: string, id: string) => k === "conta" ? catalogos.data?.contas.find((c) => c.id === id)?.nome : k === "categoria" ? catalogos.data?.categorias.find((c) => c.id === id)?.nome : k === "area" ? catalogos.data?.areas.find((c) => c.id === id)?.nome : catalogos.data?.projetos.find((c) => c.id === id)?.titulo;
   const chips: Array<[string, string]> = [];
-  const nomeDe = (k: string, id?: string) => !id ? "" : k === "conta" ? catalogos.data?.contas.find((c) => c.id === id)?.nome : k === "categoria" ? catalogos.data?.categorias.find((c) => c.id === id)?.nome : k === "area" ? catalogos.data?.areas.find((c) => c.id === id)?.nome : catalogos.data?.projetos.find((c) => c.id === id)?.titulo;
-  for (const [k, id] of [["conta", filtros.conta_id], ["categoria", filtros.categoria_id], ["area", filtros.area_id], ["projeto", filtros.projeto_id]] as const) if (id) chips.push([k, nomeDe(k, id) ?? "Filtro"]);
-  if (filtros.revisar) chips.push(["revisar", "A revisar"]);
+  if (aba !== "resumo") {
+    for (const k of ["conta", "categoria", "area", "projeto"]) { const id = sp.get(k); if (id) chips.push([k, nomeDe(k, id) ?? "Filtro"]); }
+    if (sp.get("revisar")) chips.push(["revisar", "A revisar"]);
+    if (sp.get("sem_conta") && aba !== "extrato") chips.push(["sem_conta", "Sem conta definida"]);
+    if (sp.get("sem_dado") && aba === "pagar") chips.push(["sem_dado", "Sem dado de pagamento"]);
+    if (sp.get("grupo") && aba !== "extrato") chips.push(["grupo", "Próximos 7 dias"]);
+    if (sp.get("criterio") && aba === "extrato") chips.push(["criterio", sp.get("criterio") === "vencimento" ? "Por vencimento" : "Por competência"]);
+  }
+  const temFiltro = chips.length > 0 || Boolean(sp.get("q"));
   const sel1 = linhas.filter((l) => sel.has(l.id));
+  const empresas = totais ? resumo.data?.saldo_por_empresa ?? [] : [];
+  const vazioTotal = resumo.data && resumo.data.realizados_mes === 0 && (["pagar", "receber"] as const).every((f) => { const x = resumo.data!.filas[f]; return x.vencidos + x.hoje + x.proximos_7 === 0; });
+  const mostrarMes = aba === "resumo" || aba === "extrato";
 
   return (
     <AppLayout>
@@ -140,16 +173,16 @@ export default function Caixa() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="font-display text-4xl font-semibold">Caixa</h1>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center rounded-md border border-border bg-card">
-                <Button variant="ghost" size="icon" className="h-10 w-10" aria-label="Mês anterior" onClick={() => setParam("mes", addMes(mes, -1))}><ChevronLeft className="h-4 w-4" /></Button>
-                <span className="min-w-32 text-center text-sm capitalize">{MESES[m - 1]} <N>{y}</N></span>
-                <Button variant="ghost" size="icon" className="h-10 w-10" aria-label="Próximo mês" onClick={() => setParam("mes", addMes(mes, 1))}><ChevronRight className="h-4 w-4" /></Button>
-              </div>
-              <Button variant="outline" onClick={() => setForm({ mode: "transfer" })}><ArrowRightLeft className="mr-2 h-4 w-4" />Transferir</Button>
-              <Button variant="outline" disabled title="Chega na próxima etapa do Caixa"><Layers className="mr-2 h-4 w-4" />Lançar vários</Button>
-              <Button onClick={() => setForm({ mode: "create" })}><Plus className="mr-2 h-4 w-4" />Lançar</Button>
+              {mostrarMes && (
+                <div className="flex items-center rounded-md border border-border bg-card">
+                  <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Mês anterior" onClick={() => setParam("mes", addMes(mes, -1))}><ChevronLeft className="h-4 w-4" /></Button>
+                  <span className="min-w-32 text-center text-sm capitalize">{MESES[m - 1]} <N>{y}</N></span>
+                  <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Próximo mês" onClick={() => setParam("mes", addMes(mes, 1))}><ChevronRight className="h-4 w-4" /></Button>
+                </div>
+              )}
+              <Button className="h-11" onClick={() => setForm({ mode: "create" })}><Plus className="mr-2 h-4 w-4" />Lançar</Button>
               <DropdownMenu>
-                <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-10 w-10" aria-label="Mais opções do Caixa"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Mais opções do Caixa"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onSelect={async () => { try { await exportCash({ month: mes, basis: "pagamento", account: filtros.conta_id, category: filtros.categoria_id, area: filtros.area_id, project: filtros.projeto_id }); toast.success("Planilha exportada."); } catch { toast.error("Não foi possível exportar."); } }}><Download className="mr-2 h-4 w-4" />Exportar planilha</DropdownMenuItem>
                   {admin && <DropdownMenuItem onSelect={() => setImportar(true)}><Upload className="mr-2 h-4 w-4" />Importar</DropdownMenuItem>}
@@ -157,74 +190,53 @@ export default function Caixa() {
               </DropdownMenu>
             </div>
           </div>
-          {aba !== "resumo" && <div className="max-w-3xl space-y-1">{lista.isLoading && !lista.data ? <Skeleton className="h-9 w-2/3" /> : <Frase aba={listaAba} grupos={grupos} />}</div>}
-          {totais && empresas.length > 0 && (
-            <div className="flex flex-wrap items-stretch gap-3">
-              {empresas.map((e) => <div key={e.empresa} className="min-w-52 flex-1 rounded-lg bg-card px-5 py-4 shadow-e1">
-                <p className="type-label">{e.empresa}</p>
-                <p className="mt-1 font-sans text-2xl font-semibold tabular-nums">{ocultar ? "R$ ••••" : brl(e.total)}</p>
-                <p className="mt-1 text-xs text-ink-secondary">{e.contas.map((c) => `${c.nome}${ocultar ? "" : ` ${brl(c.saldo)}`}`).join(" · ")}</p>
-              </div>)}
-              <Button variant="ghost" className="self-center" onClick={() => { const v = !ocultar; setOcultar(v); localStorage.setItem("caixa:ocultar", v ? "1" : "0"); }}>{ocultar ? <Eye className="mr-2 h-4 w-4" /> : <EyeOff className="mr-2 h-4 w-4" />}{ocultar ? "Mostrar valores" : "Ocultar valores"}</Button>
-            </div>
-          )}
+          <div className="max-w-3xl space-y-1">{resumo.error && !resumo.data ? null : <Frase r={resumo.data} />}</div>
+          {totais && empresas.length > 0 && (aba === "resumo"
+            ? <CaixaSaldos empresas={empresas} ocultar={ocultar} onOcultar={alternarOcultar} />
+            : <CaixaSaldos empresas={empresas} ocultar={ocultar} onOcultar={alternarOcultar} compacto />)}
         </header>
 
-        <Tabs value={aba} onValueChange={(v) => setParam("aba", v === "pagar" ? null : v)}>
+        <Tabs value={aba} onValueChange={(v) => setSp((p) => { const n = new URLSearchParams(p); if (v === "resumo") n.delete("aba"); else n.set("aba", v); n.delete("grupo"); n.delete("ordem"); return n; }, { replace: true })}>
           <TabsList className="h-auto justify-start gap-1 bg-transparent p-0">
-            {([["pagar", "A pagar"], ["receber", "A receber"], ["extrato", "Extrato"]] as const).map(([v, t]) => { const n = contador(v); return <TabsTrigger key={v} value={v} className="gap-2 data-[state=active]:bg-card data-[state=active]:shadow-e1">{t}{n !== undefined && v !== "extrato" && <span className="rounded-full bg-muted px-1.5 font-sans text-xs tabular-nums">{n}</span>}</TabsTrigger>; })}
-            {totais && <TabsTrigger value="resumo" className="data-[state=active]:bg-card data-[state=active]:shadow-e1">Resumo</TabsTrigger>}
+            {ABAS.map(([v, t]) => { const n = contador(v); return <TabsTrigger key={v} value={v} className="min-h-11 gap-2 data-[state=active]:bg-card data-[state=active]:shadow-e1">{t}{n ? <span className="rounded-full bg-primary px-1.5 font-sans text-xs tabular-nums text-primary-foreground">{n}</span> : null}</TabsTrigger>; })}
           </TabsList>
         </Tabs>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-full max-w-sm"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-field" /><Input aria-label="Buscar no Caixa" className="pl-9" placeholder="Buscar descrição, favorecido, projeto" value={busca} onChange={(e) => setBusca(e.target.value)} /></div>
-          <Popover>
-            <PopoverTrigger asChild><Button variant="outline"><SlidersHorizontal className="mr-2 h-4 w-4" />Filtros{chips.length ? <span className="ml-2 font-sans tabular-nums">{chips.length}</span> : null}</Button></PopoverTrigger>
-            <PopoverContent align="start" className="w-80 space-y-3">
-              {([["conta", "Conta"], ["categoria", "Categoria"], ["area", "Área"], ["projeto", "Projeto"]] as const).map(([k, t]) => (
-                <div key={k} className="space-y-1.5"><Label>{t}</Label>
-                  <Select value={sp.get(k) || "todas"} onValueChange={(v) => setParam(k, v === "todas" ? null : v)}>
-                    <SelectTrigger aria-label={`Filtrar ${t.toLowerCase()}`}><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="todas">Todas</SelectItem>
-                      {k === "conta" && <><SelectGroup>{contasAtivas.map((c) => <SelectItem key={c.id} value={c.id}>{c.nome}</SelectItem>)}</SelectGroup>
-                        {aba === "extrato" && <SelectGroup><SelectLabel>Inativas</SelectLabel>{catalogos.data?.contas.filter((c) => !c.ativo).map((c) => <SelectItem key={c.id} value={c.id}>{c.nome}</SelectItem>)}</SelectGroup>}</>}
-                      {k === "categoria" && catalogos.data?.categorias.filter((c) => aba === "extrato" || aba === "resumo" || c.tipo === (aba === "receber" ? "entrada" : "saida")).map((c) => <SelectItem key={c.id} value={c.id}>{c.nome}</SelectItem>)}
-                      {k === "area" && catalogos.data?.areas.map((c) => <SelectItem key={c.id} value={c.id}>{c.nome}</SelectItem>)}
-                      {k === "projeto" && catalogos.data?.projetos.map((c) => <SelectItem key={c.id} value={c.id}>{c.titulo}{c.cliente ? ` · ${c.cliente}` : ""}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-              ))}
-              <label className="flex min-h-11 items-center gap-2 text-sm"><Checkbox checked={filtros.revisar ?? false} onCheckedChange={(v) => setParam("revisar", v === true ? "1" : null)} />Só a revisar</label>
-            </PopoverContent>
-          </Popover>
-          {chips.map(([k, t]) => <Chip key={k} variant="outline" onClick={() => setParam(k, null)} aria-label={`Remover filtro ${t}`}>{t}<X className="h-3 w-3" /></Chip>)}
-        </div>
-
-        {aba === "resumo" ? (
-          resumo.isLoading ? <Skeleton className="h-40 w-full" /> : resumo.error ? <div role="alert" className="space-y-2"><p>Não foi possível calcular o resumo.</p><Button variant="outline" onClick={() => resumo.refetch()}>Tentar novamente</Button></div> : (
-            <div className="space-y-6">
-              <div className="grid gap-4 sm:grid-cols-3">{([["Entradas", resumo.data?.entradas], ["Saídas", resumo.data?.saidas], ["Resultado", resumo.data?.resultado]] as const).map(([t, v]) => <div key={t} className="rounded-lg bg-card px-5 py-4 shadow-e1"><p className="type-label">{t}</p><p className="mt-1 font-sans text-2xl font-semibold tabular-nums">{brl(Number(v ?? 0))}</p></div>)}</div>
-              {(["categoria", "area", "projeto"] as const).map((dim) => { const rows = resumo.data?.grupos.filter((g) => g.dimensao === dim) ?? []; return rows.length ? <section key={dim} className="card-filete card-filete-muted rounded-lg bg-card p-5 pl-6 shadow-e2"><h2 className="mb-3 font-display text-2xl">Por {dim === "area" ? "área" : dim}</h2>{rows.map((g) => <div key={`${g.nome}${g.tipo}`} className="flex justify-between border-b border-border/60 py-2 text-sm last:border-0"><span>{g.nome} <span className="text-ink-secondary">· {g.tipo === "entrada" ? "Entrada" : "Saída"}</span></span><span className="font-sans tabular-nums">{g.tipo === "saida" ? "−" : ""}{brl(g.valor)}</span></div>)}</section> : null; })}
-            </div>
-          )
-        ) : lista.isLoading && !lista.data ? (
-          <div className="space-y-3"><Skeleton className="h-48 w-full" /><Skeleton className="h-32 w-full" /></div>
-        ) : lista.error && !lista.data ? (
-          <div role="alert" className="rounded-lg bg-card p-6 shadow-e2"><Vazio titulo="Não conseguimos carregar o Caixa." texto="Verifique a conexão e tente de novo." /><div className="flex justify-center"><Button variant="outline" onClick={() => lista.refetch()}>Tentar novamente</Button></div></div>
-        ) : (
-          <div className={lista.isPlaceholderData ? "opacity-70 transition-opacity" : "transition-opacity"}>
-            <CaixaGrupos aba={listaAba} linhas={linhas} resumo={grupos} totais={totaisVisiveis} contas={contasAtivas} acoes={acoes} hoje={hoje} selecionadas={sel} ordem={ordem} onOrdem={setOrdem} onSelecionar={(id, v) => setSel((s) => { const n = new Set(s); if (v) n.add(id); else n.delete(id); return n; })} />
-            {lista.hasNextPage && <div className="flex justify-center pt-6"><Button variant="outline" disabled={lista.isFetchingNextPage} onClick={() => lista.fetchNextPage()}>{lista.isFetchingNextPage ? "Carregando..." : "Carregar mais 50"}</Button></div>}
+        {aba !== "resumo" && (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-full max-w-sm"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-field" /><Input aria-label="Buscar no Caixa" className="h-11 pl-9" placeholder="Buscar descrição, favorecido, projeto" value={busca} onChange={(e) => setBusca(e.target.value)} /></div>
+            <CaixaFiltrosPainel aba={listaAba} valor={(k) => sp.get(k)} setParam={setParam} catalogos={catalogos.data} ativos={chips.length} />
+            {aba === "extrato" && <label className="flex min-h-11 items-center gap-2 text-sm"><Switch checked={sp.get("cancelados") === "1"} onCheckedChange={(v) => setParam("cancelados", v ? "1" : null)} />Mostrar cancelados</label>}
+            {chips.map(([k, t]) => <Chip key={k} variant="outline" onClick={() => setParam(k, null)} aria-label={`Remover filtro ${t}`}>{t}<X className="h-3 w-3" /></Chip>)}
+            {temFiltro && <Button variant="link" className="h-11" onClick={limparFiltros}>Limpar filtros</Button>}
           </div>
         )}
+
+        <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+        {aba === "resumo" ? (
+          resumo.isLoading && !resumo.data ? <div className="space-y-3"><Skeleton className="h-48 w-full" /><Skeleton className="h-32 w-full" /></div>
+          : resumo.error && !resumo.data ? <CaixaErro onTentar={() => resumo.refetch()} />
+          : resumo.data ? (vazioTotal ? <CaixaPrimeiroUso onLancar={() => setForm({ mode: "create" })} onImportar={admin ? () => setImportar(true) : undefined} />
+            : <div className={resumo.isPlaceholderData ? "opacity-70 transition-opacity" : "transition-opacity"}><CaixaResumoAba data={resumo.data} totais={totais} onAbrir={abrirDestino} onRevisar={() => toast.info("A tela de Aprovações chega numa próxima etapa. Por enquanto, confirme pelo Meu Dia.")} /></div>)
+          : null
+        ) : lista.isLoading && !lista.data ? (
+          <div className="space-y-3"><Skeleton className="h-48 w-full" /><Skeleton className="h-32 w-full" /></div>
+        ) : lista.error && !lista.data ? <CaixaErro onTentar={() => lista.refetch()} />
+        : temFiltro && linhas.length === 0 ? <CaixaSemResultado onLimpar={limparFiltros} />
+        : (
+          <div className={lista.isPlaceholderData ? "opacity-70 transition-opacity" : "transition-opacity"}>
+            {listaAba === "extrato"
+              ? <CaixaExtrato linhas={linhas} saldosDia={saldosDia} totais={totaisVisiveis} contas={contasAtivas} acoes={acoes} hoje={hoje} selecionadas={sel} onSelecionar={(id, v) => setSel((s) => { const n = new Set(s); if (v) n.add(id); else n.delete(id); return n; })} />
+              : <CaixaGrupos aba={listaAba} linhas={linhas} resumo={grupos} totais={totaisVisiveis} contas={contasAtivas} acoes={acoes} hoje={hoje} selecionadas={sel} ordem={ordem} onOrdem={(o) => setParam("ordem", `${o.col}:${o.dir === 1 ? "asc" : "desc"}`)} onSelecionar={(id, v) => setSel((s) => { const n = new Set(s); if (v) n.add(id); else n.delete(id); return n; })} />}
+            {lista.hasNextPage && <div className="flex justify-center pt-6"><Button variant="outline" className="h-11" disabled={lista.isFetchingNextPage} onClick={() => lista.fetchNextPage()}>{lista.isFetchingNextPage ? "Carregando..." : "Carregar mais 50"}</Button></div>}
+          </div>
+        )}
+        </Suspense>
 
         {sel1.length > 0 && (
           <div className="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit items-center gap-3 rounded-lg bg-card px-4 py-3 shadow-e3" role="region" aria-label="Ações em lote">
             <span className="text-sm"><N>{sel1.length}</N> {plural(sel1.length, "selecionado", "selecionados")}</span>
-            {listaAba !== "extrato" && <Button onClick={() => setPagar(sel1.filter((l) => l.status === "previsto"))}>Dar baixa</Button>}
+            {listaAba !== "extrato" && <Button onClick={() => setPagar(sel1.filter((l) => l.status === "previsto"))}>{listaAba === "receber" ? "Receber" : "Dar baixa"}</Button>}
             <Button variant="outline" onClick={() => { setCancelar(sel1); setMotivo(""); }}>Cancelar</Button>
             <Button variant="ghost" onClick={() => setSel(new Set())}>Limpar</Button>
           </div>
@@ -251,14 +263,3 @@ export default function Caixa() {
   );
 }
 
-function useMemoEmpresas(saldos: Array<{ id: string; nome: string; saldo_realizado: number }> | undefined, contas: Array<{ id: string; empresa: string | null; ativo: boolean }> | undefined) {
-  return useMemo(() => {
-    const m = new Map<string, { empresa: string; total: number; contas: Array<{ nome: string; saldo: number }> }>();
-    for (const s of saldos ?? []) {
-      const c = contas?.find((x) => x.id === s.id); if (c && !c.ativo) continue;
-      const e = c?.empresa || "Outras"; const g = m.get(e) ?? { empresa: e, total: 0, contas: [] };
-      g.total += Number(s.saldo_realizado); g.contas.push({ nome: s.nome, saldo: Number(s.saldo_realizado) }); m.set(e, g);
-    }
-    return [...m.values()];
-  }, [saldos, contas]);
-}

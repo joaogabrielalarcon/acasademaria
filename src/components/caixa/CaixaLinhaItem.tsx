@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
 import { brl } from "@/lib/caixa-format";
 import { PrazoCelula } from "./prazo-celula";
 import { CopiarPagamento } from "./copiar-pagamento";
-import { caixaCopiarPagamento, type CaixaAba, type CaixaConta, type CaixaLinha } from "@/services/caixa-v2";
+import { montarCobranca } from "@/lib/caixa-pecas";
+import { caixaContaRecebimento, caixaCopiarPagamento, type CaixaAba, type CaixaConta, type CaixaLinha } from "@/services/caixa-v2";
 import { CaixaLinhaDetalhe } from "./CaixaLinhaDetalhe";
 import { toast } from "sonner";
 
@@ -21,7 +22,16 @@ export interface CaixaLinhaAcoes {
   cancel: (rows: CaixaLinha[]) => void; attach: (row: CaixaLinha) => void; setConta: (row: CaixaLinha, contaId: string) => void;
 }
 
-function CopiarBotao({ linha }: { linha: CaixaLinha }) {
+function CopiarBotao({ linha, aba }: { linha: CaixaLinha; aba: CaixaAba }) {
+  if (aba === "receber") return (
+    <CopiarPagamento estado="pix" cobranca nome={linha.favorecido ?? linha.descricao}
+      obterTexto={async () => {
+        if (!linha.conta_id) throw new Error("Defina a conta de recebimento primeiro.");
+        const c = await caixaContaRecebimento(linha.conta_id);
+        if (!c.chave_pix) throw new Error("Esta conta ainda não tem chave Pix cadastrada.");
+        return montarCobranca({ cliente: linha.favorecido ?? "cliente", descricao: linha.descricao, valor: Number(linha.valor), vencimento: linha.data_vencimento ?? "", conta: { nome: c.nome, chave_pix: c.chave_pix, banco: c.banco } });
+      }} />
+  );
   return (
     <CopiarPagamento estado={linha.copiar} nome={linha.favorecido ?? linha.descricao}
       onCadastrar={() => toast.info("O cadastro de dados de pagamento chega com o painel de lançamento.")}
@@ -45,7 +55,7 @@ export function CaixaLinhaItem({ linha, aba, selecionada, onSelecionar, aberta, 
   const venceHoje = !extrato && linha.grupo === "hoje";
   return (
     <div className="border-b border-border/60 last:border-b-0">
-      <div className={cn("grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2.5 transition-colors hover:bg-muted/40", CAIXA_GRID, aberta && "bg-muted/40")}>
+      <div className={cn("grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2.5 transition-colors hover:bg-muted/40", CAIXA_GRID, aberta && "bg-muted/40", linha.status === "cancelado" && "text-ink-secondary line-through decoration-ink-secondary/60")}>
         <Checkbox aria-label={`Selecionar ${linha.descricao}`} checked={selecionada} onCheckedChange={(v) => onSelecionar(v === true)} />
         <div className="order-3 col-span-3 md:order-none md:col-span-1">
           <PrazoCelula data={data} hoje={hoje} semRelativo={extrato} estado={extrato ? null : vencido ? "vencido" : venceHoje ? "hoje" : "futuro"} />
@@ -59,7 +69,7 @@ export function CaixaLinhaItem({ linha, aba, selecionada, onSelecionar, aberta, 
           </span>
           {linha.favorecido && <span className="block truncate text-xs text-ink-secondary" title={linha.descricao}>{linha.descricao}{linha.parcela_total ? ` · ${linha.parcela_numero}/${linha.parcela_total}` : ""}</span>}
         </button>
-        <span className="hidden truncate text-sm text-ink-secondary md:block" title={linha.centro_custo ?? ""}>{linha.centro_custo ?? <span className="text-ambar">Sem centro</span>}</span>
+        <span className="hidden min-w-0 text-sm text-ink-secondary md:block" title={linha.centro_custo ?? ""}><span className="block truncate">{linha.centro_custo ?? <span className="text-ambar">Sem projeto ou área</span>}</span>{linha.centro_cliente && <span className="block truncate text-xs">{linha.centro_cliente}</span>}</span>
         <div className="hidden md:block">
           {linha.conta ? <span className="block truncate text-sm" title={linha.conta}>{linha.conta}</span> : (
             <Popover open={contaAberta} onOpenChange={setContaAberta}>
@@ -71,8 +81,8 @@ export function CaixaLinhaItem({ linha, aba, selecionada, onSelecionar, aberta, 
           )}
         </div>
         <span className="text-right font-sans text-sm font-medium tabular-nums">{linha.tipo === "saida" ? "−" : ""}{brl(Number(linha.valor))}</span>
-        <div className="hidden md:block">{!extrato && <CopiarBotao linha={linha} />}</div>
-        <div className="hidden md:block">{linha.status === "previsto" && <Button size="sm" variant="outline" className="h-9" onClick={() => acoes.pay([linha])}><Check className="mr-1 h-3.5 w-3.5" />Dar baixa</Button>}</div>
+        <div className="hidden md:block">{!extrato && <CopiarBotao linha={linha} aba={aba} />}</div>
+        <div className="hidden md:block">{linha.status === "previsto" && <Button size="sm" variant="outline" className="h-9" onClick={() => acoes.pay([linha])}><Check className="mr-1 h-3.5 w-3.5" />{aba === "receber" ? "Receber" : "Dar baixa"}</Button>}</div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="hidden h-11 w-11 md:inline-flex" aria-label={`Mais ações de ${linha.descricao}`}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -92,8 +102,8 @@ export function CaixaLinhaItem({ linha, aba, selecionada, onSelecionar, aberta, 
           <motion.div initial={reduce ? false : { opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0 }} transition={{ duration: 0.18 }}>
             <CaixaLinhaDetalhe id={linha.id} onEdit={() => acoes.edit(linha)} onDuplicate={() => acoes.duplicate(linha)} onAttach={() => acoes.attach(linha)} onCancel={() => acoes.cancel([linha])} />
             <div className="flex gap-2 px-4 pb-4 md:hidden">
-              {linha.status === "previsto" && <Button className="h-11 flex-1" onClick={() => acoes.pay([linha])}>Dar baixa</Button>}
-              {!extrato && <CopiarBotao linha={linha} />}
+              {linha.status === "previsto" && <Button className="h-11 flex-1" onClick={() => acoes.pay([linha])}>{aba === "receber" ? "Receber" : "Dar baixa"}</Button>}
+              {!extrato && <CopiarBotao linha={linha} aba={aba} />}
             </div>
           </motion.div>
         )}
