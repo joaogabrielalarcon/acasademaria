@@ -253,6 +253,13 @@
       "when": 1796841135584,
       "tag": "0035_caixa_v2_lista_resumo_funcoes",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796843331115,
+      "tag": "0036_caixa_pendencias_so_em_aberto",
+      "breakpoints": true
     }
   ]
 }
