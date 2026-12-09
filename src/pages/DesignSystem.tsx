@@ -14,6 +14,7 @@ import { SurfaceCard, SurfaceCardHeader } from "@/components/primitives/SurfaceC
 import { AlertBar } from "@/components/blocks/AlertBar";
 import { FeedItem } from "@/components/blocks/FeedItem";
 import { CommandPalette } from "@/components/blocks/CommandPalette";
+import { CaixaPecasVitrine } from "./design-system/caixa-pecas-vitrine";
 
 const NEUTRAL_STEPS = [50, 100, 150, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
 const BRAND_STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
@@ -327,6 +328,10 @@ export default function DesignSystem() {
             <CommandPalette open={cmdOpen} onOpenChange={setCmdOpen} />
           </div>
         </Section>
+        <section className="space-y-4">
+          <div><h2 className="type-h2">Caixa · peças</h2><p className="type-small text-muted-foreground mt-1">Dados fictícios, nada é gravado.</p></div>
+          <CaixaPecasVitrine />
+        </section>
       </div>
     </div>
   );

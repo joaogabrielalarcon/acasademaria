@@ -36,3 +36,5 @@
 - Rejected payment data (recusado_em set) is terminal: dados_pagamento_guard blocks any later update, so a new key always needs a new unconfirmed record.
 - Caixa Resumo reads only caixa_resumo; totals fields are null server-side unless fin1_authorized(true), line values follow the list rule.
 - Scheduled maintenance functions allow auth.uid() IS NULL only when session_user is postgres/supabase_admin and have EXECUTE revoked from anon/authenticated.
+- Reusable create-without-leaving pieces live in src/components/blocks (painel-empilhado, busca-com-criar, campo-assistente); Caixa-only pieces in src/components/caixa; their pure rules in src/lib/caixa-pecas.ts and assistente-preenchimento.ts, so every screen shares one behaviour.
+- Assistant undo restores only fields the assistant filled and the person has not edited since, so hand corrections are never lost.
