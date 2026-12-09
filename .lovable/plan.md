@@ -1,34 +1,28 @@
-# Caixa V2 · banco complementar (antes da Leva 2)
+# Caixa V2 · peças reutilizáveis
 
-## Já existe e será reusado
-- financeiro_contas (banco, agencia, numero, titular, empresa); ganha só os 3 campos novos.
-- financeiro_operar com baixa parcial (cria "(saldo pendente)" previsto) e cancelar; caixa_lista com abas pagar, receber, extrato e soma cortada por fin1_authorized(true).
-- financeiro_saldos, financeiro_resumo, caixa_pendencias (a revisar, sem conta, dados a confirmar, colaborador sem área), caixa_confirmar_dado.
-- dados_pagamento com ativo, confirmado, confirmado_por; trilha única audit_row_changes (antes e depois, chaves mascaradas).
-- colaboradores.area_id e pagar_pela_conta_id via colaborador_financeiro; categoria Salários existe (1 linha).
-- Base hoje vazia: 0 lançamentos, então regras novas não atingem dados antigos.
+## Reaproveita
+- ui: sheet (base do painel), command e popover (busca), breadcrumb (trilha), tooltip, badge, collapsible, skeleton, sonner, list-states.
+- primitives Chip e SurfaceCard; blocks CatalogoPicker (padrão de busca no servidor com espera) e FichaHeader.
+- caixa-format: brl, dataBR, hojeSP, relativoVencimento, diasAte.
+- CaixaLinhaItem: a célula de vencimento e o Copiar saem dele como peças, e ele passa a usá-las sem mudar o visual atual.
+- CaixaLinhaDetalhe: vira casca sobre a nova Linha aberta, mantendo o mesmo comportamento no Caixa.
+- Serviços já prontos: caixa_copiar_pagamento, caixa_confirmar_dado, funções de criar com parecidos da Etapa 1.
+- DesignSystem.tsx já existe (333 linhas): ganha uma seção "Caixa · peças".
 
-## Migrations, nesta ordem
-1. contas_dados_recebimento: chave_pix, tipo_chave (CHECK das 5 opções), documento_titular em financeiro_contas; GRANT de leitura por coluna aos papéis do Caixa; UPDATE só admin e diretor (policy + gatilho que recusa mudança desses campos por administrativo). Chave mascarada na auditoria.
-2. baixa_vinculo: coluna baixa_origem_id em financeiro_movimentacoes (o restante parcial hoje não aponta para o original, só pela descrição) com índice; financeiro_operar passa a gravá-la.
-3. desfazer_baixa: ação 'desfazer_baixa' no financeiro_operar (admin, diretor, administrativo; motivo obrigatório). Volta para previsto, limpa data_pagamento, conta da baixa não, snapshot e comprovante ficam no histórico. Restante previsto: soma valor no original e cancela o restante com motivo automático. Restante realizado: recusa com a frase pedida. Transferência: desfaz o par junto. Parcela recalcula pelo gatilho de sincronização existente.
-4. caixa_lista_cancelados: filtro incluir_cancelados aceito só em extrato; cancelados entram na lista e ficam fora de toda soma e contagem de grupo.
-5. caixa_resumo: função SECURITY DEFINER única com contagens, até 5 itens por fila em "Exige você agora" (com valor da linha, visível para os dois papéis como já é na lista), próximos 7 dias, pendências e realizados do mês; somas, saldo por empresa, previsto do fim do mês, entradas, saídas e resultado por competência só com fin1_authorized(true), null para os demais.
-6. recusar_dado: caixa_recusar_dado(id, motivo), admin e diretor, só não confirmado; grava ativo=false, recusado_por, recusado_em, motivo_recusa (colunas novas); histórico pelo gatilho.
-7. caixa_base_folha(mes): colaboradores ativos com área, conta pagadora e último valor realizado em Salários no mês anterior; só papéis do Caixa.
-8. check_inactive_clients: aceitar execução sem usuário quando o chamador é o próprio banco (current_user postgres no cron), manter recusa para quem não é admin; REVOKE EXECUTE de anon, authenticated e public.
+## Cria (src/components/blocks, genéricos; caixa só o que é do Caixa)
+1. PainelEmpilhado (blocks/painel-empilhado.tsx): provedor com pilha de camadas, Sheet à direita sem véu (modal false), trilha clicável, Voltar, Esc fecha uma camada, foco devolvido, onEscolher devolve o item e dispara toast.
+2. BuscaComCriar (blocks/busca-com-criar.tsx): Command com espera de 250 ms, até 8 itens, função de busca injetada; vazio mostra "Você quis dizer…?" e depois "Cadastrar «nome»", que empilha o formulário. Variante de grupos navegáveis para categoria, com selo "aguardando aprovação". Adaptadores finos: favorecido, projeto (com cliente), cliente, categoria.
+3. CampoAssistente (blocks/campo-assistente.tsx) e MarcaSugerido (primitives/marca-sugerido.tsx): campo, anexo de foto, PDF e áudio, mensagem do preenchimento, "Desfazer o preenchimento". Contrato tipado PreenchimentoAssistente: lista de campos com valor, origem e confiança; sem IA nesta etapa.
+4. PrazoCelula (caixa/prazo-celula.tsx): carmim vencido com ícone, terracota com contorno hoje, "em X dias"; cor sempre com texto.
+5. CopiarPagamento (caixa/copiar-pagamento.tsx): estados Pix, Conta, Boleto, Aguardando confirmação (direção vê Confirmar conta), Cadastrar dados, Ler boleto; variante Copiar cobrança. Dado só buscado no clique. Toasts da spec.
+6. LinhaAberta (caixa/linha-aberta.tsx) com seções campos, pagamento e documentos, de onde veio (link), histórico com "ver tudo"; FraseResumo (caixa/frase-resumo.tsx) derivada dos campos, números em Inter.
+7. Dados fictícios só em src/pages/design-system/caixa-demo.ts, nunca importados pelo app.
 
-Depois: camada compartilhada (operations/caixa.ts) com desfazer, recusar e resumo para Mafe e conector; testes de papel em SQL com rollback.
-
-## Riscos
-- Desfazer baixa mexe em parcela e conclusão automática de projeto: projeto concluído por parcela paga não volta sozinho a ativo.
-- Baixas parciais anteriores à migration 2 não terão vínculo; hoje são zero, risco nulo.
-- caixa_resumo duplica parte do financeiro_resumo; manter as duas coerentes por teste.
-- Liberar cron por current_user exige que nenhuma rota pública chame a função como postgres; o REVOKE fecha isso.
+## Ordem
+4 e 5 (extrair do CaixaLinhaItem) · 6 · 1 · 2 · 3 · vitrine no /design-system · lint dos arquivos, build, teste de FraseResumo e estados do Copiar.
 
 ## Dúvidas
-1. Desfazer baixa apaga o comprovante anexado ou ele fica guardado só no histórico?
-2. Projeto concluído pela parcela paga deve reabrir ao desfazer?
-3. Dado recusado pode ser reativado depois ou precisa cadastro novo?
-4. Base da folha: "mês anterior" ao mês escolhido na tela ou ao mês atual? Somar vários salários do mesmo colaborador ou pegar o último?
-5. "Exige você agora" no Resumo mostra valor da linha ao administrativo (ele já vê valor por linha)? Assumi que sim.
+- Painel sem véu: em celular vira tela cheia (spec seção 8). Confirma?
+- Categoria criada pela busca grava de verdade na vitrine? Proponho que no /design-system nada grave (só simula).
+- "Desfazer o preenchimento" desfaz só o que a assistente pôs, preservando o que a pessoa já corrigiu à mão?
+- /design-system é visível para todos os papéis hoje; manter assim com dados fictícios?
